@@ -92,13 +92,20 @@ const inMemoryData = {
 let nextEmpId = 13;
 let nextLogId = 4;
 let nextUserId = 5;
+let nextDeptId = 6;
+let nextAttId = 6;
 
 function makeMutationResult(insertId, affectedRows = 1) {
-  const obj = { insertId, affectedRows };
-  const arr = [obj];
-  arr.insertId = insertId;
-  arr.affectedRows = affectedRows;
-  return arr;
+  const obj = {
+    insertId: insertId,
+    affectedRows: affectedRows,
+    warningStatus: 0,
+    serverStatus: 2,
+    [Symbol.iterator]: function* () {
+      yield this;
+    }
+  };
+  return obj;
 }
 
 function executeInMemoryQuery(sql, params = []) {
@@ -158,7 +165,7 @@ function executeInMemoryQuery(sql, params = []) {
     }];
   }
 
-  // 4. EMPLOYEES: SELECT e.* ... FROM employees e LEFT JOIN departments d
+  // 4. EMPLOYEES: SELECT
   if (/FROM\s+employees\s+e/i.test(norm) && /SELECT/i.test(norm)) {
     // If specific employee by ID
     if (/WHERE\s+e\.employee_id\s*=\s*\?/i.test(norm) || /WHERE\s+employee_id\s*=\s*\?/i.test(norm)) {
@@ -211,21 +218,22 @@ function executeInMemoryQuery(sql, params = []) {
   // 5. INSERT INTO employees
   if (/^INSERT\s+INTO\s+employees/i.test(norm)) {
     const newId = nextEmpId++;
-    const [name, email, phone, gender, dob, jdate, deptId, desig, sal, status] = params;
+    const [name, email, phone, address, gender, dob, jdate, deptId, desig, sal] = params;
     const newEmp = {
       employee_id: newId,
       employee_name: name,
       email: email,
       phone: phone || '',
+      address: address || '',
       gender: gender || 'Other',
       date_of_birth: dob || '1995-01-01',
       joining_date: jdate || new Date().toISOString().slice(0, 10),
-      department_id: parseInt(deptId || 1, 10),
+      department_id: deptId ? parseInt(deptId, 10) : 1,
       designation: desig || 'Associate',
       basic_salary: parseFloat(sal || 50000),
-      employment_status: status || 'Active'
+      employment_status: 'Active'
     };
-    inMemoryData.employees.push(newEmp);
+    inMemoryData.employees.unshift(newEmp);
 
     // Auto create user
     const autoUsername = 'emp' + (100 + newId);
@@ -260,13 +268,20 @@ function executeInMemoryQuery(sql, params = []) {
   if (/^INSERT\s+INTO\s+users/i.test(norm)) {
     const [uname, passHash, role, empId] = params;
     const uid = nextUserId++;
-    inMemoryData.users.push({
-      user_id: uid,
-      username: uname,
-      password_hash: passHash,
-      role: role || 'Employee',
-      employee_id: empId ? parseInt(empId, 10) : null
-    });
+    const existing = inMemoryData.users.find(u => u.username.toLowerCase() === String(uname).toLowerCase());
+    if (existing) {
+      existing.password_hash = passHash;
+      existing.role = role || existing.role;
+      existing.employee_id = empId ? parseInt(empId, 10) : existing.employee_id;
+    } else {
+      inMemoryData.users.push({
+        user_id: uid,
+        username: uname,
+        password_hash: passHash,
+        role: role || 'Employee',
+        employee_id: empId ? parseInt(empId, 10) : null
+      });
+    }
     return makeMutationResult(uid, 1);
   }
 
@@ -275,15 +290,21 @@ function executeInMemoryQuery(sql, params = []) {
     const eid = parseInt(params[params.length - 1], 10);
     const emp = inMemoryData.employees.find(e => e.employee_id === eid);
     if (emp) {
-      if (/employment_status\s*=\s*\?/i.test(norm)) {
+      if (/employment_status\s*=\s*\?/i.test(norm) && params.length === 2) {
         emp.employment_status = params[0];
       } else {
+        // params: [name, email, phone, address, gender, dob, jdate, deptId, desig, salary, status, id]
         emp.employee_name = params[0] || emp.employee_name;
         emp.email = params[1] || emp.email;
         emp.phone = params[2] || emp.phone;
-        emp.department_id = parseInt(params[6] || emp.department_id, 10);
-        emp.designation = params[7] || emp.designation;
-        emp.basic_salary = parseFloat(params[8] || emp.basic_salary);
+        emp.address = params[3] || emp.address;
+        emp.gender = params[4] || emp.gender;
+        emp.date_of_birth = params[5] || emp.date_of_birth;
+        emp.joining_date = params[6] || emp.joining_date;
+        emp.department_id = params[7] ? parseInt(params[7], 10) : emp.department_id;
+        emp.designation = params[8] || emp.designation;
+        emp.basic_salary = params[9] !== undefined ? parseFloat(params[9]) : emp.basic_salary;
+        emp.employment_status = params[10] || emp.employment_status;
       }
       return makeMutationResult(0, 1);
     }
@@ -318,16 +339,55 @@ function executeInMemoryQuery(sql, params = []) {
   }
 
   // 8. DEPARTMENTS
-  if (/FROM\s+departments/i.test(norm)) {
+  if (/FROM\s+departments/i.test(norm) && /SELECT/i.test(norm)) {
     return inMemoryData.departments.map(d => {
-      const empsInDept = inMemoryData.employees.filter(e => e.department_id === d.department_id && e.employment_status === 'Active');
-      const totalSal = empsInDept.reduce((acc, e) => acc + parseFloat(e.basic_salary || 0), 0);
+      const empsInDept = inMemoryData.employees.filter(e => e.department_id === d.department_id);
+      const activeEmps = empsInDept.filter(e => e.employment_status === 'Active');
+      const totalSal = activeEmps.reduce((acc, e) => acc + parseFloat(e.basic_salary || 0), 0);
       return {
-        ...d,
+        department_id: d.department_id,
+        department_name: d.department_name,
+        description: d.description || '',
         total_employees: empsInDept.length,
-        average_salary: empsInDept.length > 0 ? totalSal / empsInDept.length : 0
+        active_employees: activeEmps.length,
+        average_salary: activeEmps.length > 0 ? totalSal / activeEmps.length : 0
       };
     });
+  }
+
+  // 8b. INSERT INTO departments
+  if (/^INSERT\s+INTO\s+departments/i.test(norm)) {
+    const [deptName, desc] = params;
+    const newDeptId = nextDeptId++;
+    inMemoryData.departments.push({
+      department_id: newDeptId,
+      department_name: deptName,
+      description: desc || ''
+    });
+    return makeMutationResult(newDeptId, 1);
+  }
+
+  // 8c. UPDATE departments
+  if (/^UPDATE\s+departments/i.test(norm)) {
+    const [deptName, desc, deptId] = params;
+    const dept = inMemoryData.departments.find(d => d.department_id === parseInt(deptId, 10));
+    if (dept) {
+      dept.department_name = deptName;
+      dept.description = desc || '';
+      return makeMutationResult(0, 1);
+    }
+    return makeMutationResult(0, 0);
+  }
+
+  // 8d. DELETE FROM departments
+  if (/^DELETE\s+FROM\s+departments/i.test(norm)) {
+    const deptId = parseInt(params[0], 10);
+    const idx = inMemoryData.departments.findIndex(d => d.department_id === deptId);
+    if (idx !== -1) {
+      inMemoryData.departments.splice(idx, 1);
+      return makeMutationResult(0, 1);
+    }
+    return makeMutationResult(0, 0);
   }
 
   // 9. DASHBOARD STATS
@@ -345,9 +405,54 @@ function executeInMemoryQuery(sql, params = []) {
     }];
   }
 
-  // 10. ATTENDANCE
-  if (/FROM\s+attendance/i.test(norm)) {
-    return inMemoryData.attendance;
+  // 10. ATTENDANCE SELECT
+  if (/FROM\s+attendance/i.test(norm) && /SELECT/i.test(norm)) {
+    return inMemoryData.attendance.map(a => {
+      const emp = inMemoryData.employees.find(e => e.employee_id === a.employee_id);
+      const dept = emp ? inMemoryData.departments.find(d => d.department_id === emp.department_id) : null;
+      return {
+        attendance_id: a.attendance_id,
+        employee_id: a.employee_id,
+        employee_name: emp ? emp.employee_name : `EMP-${String(a.employee_id).padStart(4, '0')}`,
+        department_name: dept ? dept.department_name : 'General',
+        attendance_date: a.attendance_date,
+        check_in: a.check_in,
+        check_out: a.check_out,
+        status: a.status
+      };
+    });
+  }
+
+  // 10b. ATTENDANCE INSERT / UPDATE
+  if (/^INSERT\s+INTO\s+attendance/i.test(norm)) {
+    const [empId, attDate, checkIn, checkOut, status] = params;
+    const parsedEmpId = parseInt(empId, 10);
+    const existing = inMemoryData.attendance.find(a => 
+      a.employee_id === parsedEmpId && 
+      a.attendance_date === attDate
+    );
+    if (existing) {
+      existing.check_in = checkIn || existing.check_in;
+      existing.check_out = checkOut || existing.check_out;
+      existing.status = status || existing.status;
+      return makeMutationResult(existing.attendance_id, 1);
+    } else {
+      const newAttId = nextAttId++;
+      inMemoryData.attendance.unshift({
+        attendance_id: newAttId,
+        employee_id: parsedEmpId,
+        attendance_date: attDate,
+        check_in: checkIn || '09:00:00',
+        check_out: checkOut || '18:00:00',
+        status: status || 'Present'
+      });
+      return makeMutationResult(newAttId, 1);
+    }
+  }
+
+  // 10c. ATTENDANCE SUMMARY FUNCTION
+  if (/fn_total_present_days/i.test(norm)) {
+    return [{ effective_present_days: 22 }];
   }
 
   // 11. PAYROLL
@@ -427,22 +532,24 @@ async function withTransaction(callback) {
     return await callback({ query });
   }
 
+  let connection;
   try {
-    const connection = await pool.getConnection();
-    try {
-      await connection.beginTransaction();
-      const result = await callback(connection);
-      await connection.commit();
-      return result;
-    } catch (err) {
-      await connection.rollback();
-      throw err;
-    } finally {
-      connection.release();
-    }
-  } catch (connErr) {
+    connection = await pool.getConnection();
+  } catch (e) {
     useFallback = true;
     return await callback({ query });
+  }
+
+  try {
+    await connection.beginTransaction();
+    const result = await callback(connection);
+    await connection.commit();
+    return result;
+  } catch (err) {
+    await connection.rollback();
+    throw err;
+  } finally {
+    connection.release();
   }
 }
 
