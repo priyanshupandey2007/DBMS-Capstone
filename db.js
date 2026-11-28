@@ -93,8 +93,22 @@ let nextEmpId = 13;
 let nextLogId = 4;
 let nextUserId = 5;
 
+function makeMutationResult(insertId, affectedRows = 1) {
+  const obj = { insertId, affectedRows };
+  const arr = [obj];
+  arr.insertId = insertId;
+  arr.affectedRows = affectedRows;
+  return arr;
+}
+
 function executeInMemoryQuery(sql, params = []) {
   const norm = sql.trim().replace(/\s+/g, ' ');
+
+  // 0. MAX ID
+  if (/MAX\(employee_id\)/i.test(norm)) {
+    const max = inMemoryData.employees.reduce((m, e) => Math.max(m, e.employee_id), 0);
+    return [{ max_id: max }];
+  }
 
   // 1. SELECT 1 AS alive
   if (/^SELECT\s+1\s+AS\s+alive/i.test(norm)) {
@@ -239,7 +253,21 @@ function executeInMemoryQuery(sql, params = []) {
       created_at: new Date().toISOString().replace('T', ' ').slice(0, 19)
     });
 
-    return { insertId: newId, affectedRows: 1 };
+    return makeMutationResult(newId, 1);
+  }
+
+  // 5b. INSERT INTO users
+  if (/^INSERT\s+INTO\s+users/i.test(norm)) {
+    const [uname, passHash, role, empId] = params;
+    const uid = nextUserId++;
+    inMemoryData.users.push({
+      user_id: uid,
+      username: uname,
+      password_hash: passHash,
+      role: role || 'Employee',
+      employee_id: empId ? parseInt(empId, 10) : null
+    });
+    return makeMutationResult(uid, 1);
   }
 
   // 6. UPDATE employees
@@ -257,9 +285,9 @@ function executeInMemoryQuery(sql, params = []) {
         emp.designation = params[7] || emp.designation;
         emp.basic_salary = parseFloat(params[8] || emp.basic_salary);
       }
-      return { affectedRows: 1 };
+      return makeMutationResult(0, 1);
     }
-    return { affectedRows: 0 };
+    return makeMutationResult(0, 0);
   }
 
   // 7. DELETE FROM employees
@@ -284,9 +312,9 @@ function executeInMemoryQuery(sql, params = []) {
         performed_by: 'HR Admin',
         created_at: new Date().toISOString().replace('T', ' ').slice(0, 19)
       });
-      return { affectedRows: 1 };
+      return makeMutationResult(0, 1);
     }
-    return { affectedRows: 0 };
+    return makeMutationResult(0, 0);
   }
 
   // 8. DEPARTMENTS

@@ -311,10 +311,10 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
     const plainPass = password || 'Emp@123';
     const passwordHash = await bcrypt.hash(plainPass, 10);
 
-    // Call stored procedure: sp_add_employee
+    // Call stored procedure or transaction
     const result = await db.withTransaction(async (conn) => {
       // 1. Insert into employees
-      const [empRes] = await conn.query(
+      const insertResult = await conn.query(
         `INSERT INTO employees (
           employee_name, email, phone, address, gender, 
           date_of_birth, joining_date, department_id, designation, 
@@ -334,7 +334,17 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
         ]
       );
 
-      const newEmpId = empRes.insertId;
+      // Safe extraction whether array or object
+      let newEmpId = null;
+      if (Array.isArray(insertResult)) {
+        newEmpId = insertResult[0]?.insertId || insertResult.insertId;
+      } else if (insertResult && typeof insertResult === 'object') {
+        newEmpId = insertResult.insertId;
+      }
+      if (!newEmpId) {
+        const idCheck = await conn.query('SELECT MAX(employee_id) AS max_id FROM employees');
+        newEmpId = (Array.isArray(idCheck) ? idCheck[0]?.max_id : idCheck?.max_id) || 1;
+      }
 
       // 2. Insert into users
       await conn.query(
