@@ -7,9 +7,12 @@
 const XLSX = require('xlsx');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const db = require('./db');
 
-const EXCEL_FILE_PATH = path.join(__dirname, 'employees_live_data.xlsx');
+const EXCEL_FILE_PATH = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'employees_live_data.xlsx')
+  : path.join(__dirname, 'employees_live_data.xlsx');
 
 /**
  * Synchronize all employees and audit logs from MySQL into employees_live_data.xlsx

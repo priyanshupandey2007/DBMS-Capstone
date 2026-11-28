@@ -125,20 +125,24 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start Server
-app.listen(config.PORT, () => {
-  console.log('\n=============================================================');
-  console.log(`🚀 Smart Employee Management System – Payroll & Attendance`);
-  console.log(`📡 Server running at: http://localhost:${config.PORT}`);
-  console.log(`🏢 Organization:     ${config.COMPANY_NAME}`);
-  console.log(`🗄️  Database:         ${config.DB_NAME} on ${config.DB_HOST}:${config.DB_PORT}`);
-  console.log('=============================================================\n');
+// Start Server (only when run directly in local development)
+if (require.main === module && !process.env.VERCEL) {
+  app.listen(config.PORT, () => {
+    console.log('\n=============================================================');
+    console.log(`🚀 Smart Employee Management System – Payroll & Attendance`);
+    console.log(`📡 Server running at: http://localhost:${config.PORT}`);
+    console.log(`🏢 Organization:     ${config.COMPANY_NAME}`);
+    console.log(`🗄️  Database:         ${config.DB_NAME} on ${config.DB_HOST}:${config.DB_PORT}`);
+    console.log('=============================================================\n');
 
-  // Perform initial Excel synchronization
-  syncEmployeesToExcel().then(res => {
-    if (res.success) {
-      console.log(`📊 Initial Excel file synchronized (${res.totalEmployees} records)`);
-    }
-  }).catch(e => console.warn('Initial Excel sync notice:', e.message));
-});
+    // Perform initial Excel synchronization
+    syncEmployeesToExcel().then(res => {
+      if (res.success) {
+        console.log(`📊 Initial Excel file synchronized (${res.totalEmployees} records)`);
+      }
+    }).catch(e => console.warn('Initial Excel sync notice:', e.message));
+  });
+}
+
+module.exports = app;
 
