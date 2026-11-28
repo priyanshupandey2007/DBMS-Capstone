@@ -20,6 +20,7 @@ const payrollRoutes = require('./routes/payroll');
 const reportRoutes = require('./routes/reports');
 const dashboardRoutes = require('./routes/dashboard');
 const { initializeDatabase } = require('./init_db');
+const { syncEmployeesToExcel } = require('./excel_sync');
 
 const app = express();
 
@@ -132,5 +133,12 @@ app.listen(config.PORT, () => {
   console.log(`🏢 Organization:     ${config.COMPANY_NAME}`);
   console.log(`🗄️  Database:         ${config.DB_NAME} on ${config.DB_HOST}:${config.DB_PORT}`);
   console.log('=============================================================\n');
+
+  // Perform initial Excel synchronization
+  syncEmployeesToExcel().then(res => {
+    if (res.success) {
+      console.log(`📊 Initial Excel file synchronized (${res.totalEmployees} records)`);
+    }
+  }).catch(e => console.warn('Initial Excel sync notice:', e.message));
 });
 

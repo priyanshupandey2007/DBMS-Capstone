@@ -59,6 +59,8 @@ export const api = {
   getActivityLog: () => request('/employees/activity-log'),
   getEmployeesExportUrl: () => '/api/employees/export/csv',
   getAuditExportUrl: () => '/api/employees/export/audit-csv',
+  getExcelDownloadUrl: () => '/api/employees/download-excel',
+  getExcelSyncStatus: () => request('/employees/excel-sync-status'),
 
   // Departments
   getDepartments: () => request('/departments'),

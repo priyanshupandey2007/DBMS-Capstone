@@ -8,6 +8,7 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { authenticateToken, requireAdmin, enforceDataIsolation } = require('../middleware/auth');
+const { syncEmployeesToExcel, EXCEL_FILE_PATH } = require('../excel_sync');
 
 /**
  * GET /api/employees
@@ -208,6 +209,34 @@ router.get('/export/audit-csv', async (req, res) => {
 });
 
 /**
+ * GET /api/employees/download-excel
+ * Downloads the actual live Microsoft Excel (.xlsx) file automatically kept in sync with MySQL
+ */
+router.get('/download-excel', async (req, res) => {
+  try {
+    await syncEmployeesToExcel();
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="employees_live_data.xlsx"');
+    res.download(EXCEL_FILE_PATH, 'employees_live_data.xlsx');
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to download Excel file: ' + error.message });
+  }
+});
+
+/**
+ * GET /api/employees/excel-sync-status
+ * Live status of the synchronized Excel spreadsheet
+ */
+router.get('/excel-sync-status', async (req, res) => {
+  try {
+    const status = await syncEmployeesToExcel();
+    res.json(status);
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+/**
  * GET /api/employees/:id
  * Get single employee profile by ID (Admin or Self)
  */
@@ -317,6 +346,9 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
       return newEmpId;
     });
 
+    // Auto-update Excel sheet on disk
+    await syncEmployeesToExcel().catch(err => console.error('Excel sync error:', err));
+
     res.status(201).json({
       success: true,
       message: 'Employee registered successfully',
@@ -393,6 +425,9 @@ router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Employee not found.' });
     }
 
+    // Auto-update Excel sheet on disk
+    await syncEmployeesToExcel().catch(err => console.error('Excel sync error:', err));
+
     res.json({
       success: true,
       message: 'Employee details updated successfully.'
@@ -416,6 +451,10 @@ router.patch('/:id/status', authenticateToken, requireAdmin, async (req, res) =>
     }
 
     await db.query(`UPDATE employees SET employment_status = ? WHERE employee_id = ?`, [status, id]);
+    
+    // Auto-update Excel sheet on disk
+    await syncEmployeesToExcel().catch(err => console.error('Excel sync error:', err));
+
     res.json({
       success: true,
       message: `Employee marked as ${status}.`
@@ -437,6 +476,9 @@ router.delete('/:id', authenticateToken, requireAdmin, async (req, res) => {
     if (result.affectedRows === 0) {
       return res.status(404).json({ success: false, message: 'Employee not found' });
     }
+
+    // Auto-update Excel sheet on disk
+    await syncEmployeesToExcel().catch(err => console.error('Excel sync error:', err));
 
     res.json({
       success: true,

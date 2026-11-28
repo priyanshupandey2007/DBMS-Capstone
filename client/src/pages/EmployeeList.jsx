@@ -19,7 +19,8 @@ import {
   Download,
   Activity,
   RefreshCw,
-  Radio
+  Radio,
+  Table
 } from 'lucide-react';
 
 export default function EmployeeList() {
@@ -29,6 +30,7 @@ export default function EmployeeList() {
   const [search, setSearch] = useState('');
   const [selectedDept, setSelectedDept] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [viewMode, setViewMode] = useState('excel'); // 'excel' or 'table'
 
   // Live Auto-Sync State
   const [lastSyncTime, setLastSyncTime] = useState(new Date());
@@ -282,15 +284,41 @@ export default function EmployeeList() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* Export Current Roster to Excel */}
+          {/* View Mode Toggle */}
+          <div className="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 text-xs font-medium shadow-inner">
+            <button
+              onClick={() => setViewMode('excel')}
+              className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-md transition ${
+                viewMode === 'excel'
+                  ? 'bg-emerald-700 text-white font-bold shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Live Excel Sheet</span>
+            </button>
+            <button
+              onClick={() => setViewMode('table')}
+              className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-md transition ${
+                viewMode === 'table'
+                  ? 'bg-brand-800 text-white font-bold shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Table className="w-3.5 h-3.5" />
+              <span>Standard Roster</span>
+            </button>
+          </div>
+
+          {/* Download Direct Live .XLSX Excel Workbook */}
           <a
-            href={api.getEmployeesExportUrl()}
-            download
+            href={api.getExcelDownloadUrl()}
+            download="employees_live_data.xlsx"
             className="inline-flex items-center space-x-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold shadow-sm transition"
-            title="Download active database roster as an Excel (CSV) spreadsheet"
+            title="Download the actual live Microsoft Excel (.xlsx) file kept in sync with MySQL on disk"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Export Roster (Excel)</span>
+            <Download className="w-3.5 h-3.5" />
+            <span>Download .XLSX File</span>
           </a>
 
           {/* Export Audit Log to Excel */}
@@ -300,8 +328,8 @@ export default function EmployeeList() {
             className="inline-flex items-center space-x-1.5 px-3 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs font-semibold shadow-sm transition"
             title="Download full Add / Remove history as an Excel (CSV) spreadsheet"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export Audit Sheet</span>
+            <History className="w-3.5 h-3.5" />
+            <span>Audit Sheet (.csv)</span>
           </a>
 
           {/* View Add / Remove Activity History Modal */}
@@ -366,107 +394,254 @@ export default function EmployeeList() {
         </div>
       </div>
 
-      {/* Employee Records Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
-              <tr>
-                <th className="py-3 px-4">Emp ID</th>
-                <th className="py-3 px-4">Employee Details</th>
-                <th className="py-3 px-4">Department & Role</th>
-                <th className="py-3 px-4">Basic Salary</th>
-                <th className="py-3 px-4">Joining Date</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan="7" className="py-8 text-center text-slate-400">Loading employee roster...</td>
+      {/* Employee Records Table / Excel View */}
+      {viewMode === 'excel' ? (
+        <div className="bg-white rounded-xl border border-emerald-600/30 shadow-md overflow-hidden">
+          {/* Excel Formula / Toolbar Header */}
+          <div className="bg-emerald-800 text-white px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-3">
+              <span className="bg-emerald-900 text-emerald-200 font-mono font-bold px-2 py-0.5 rounded text-[11px] border border-emerald-700">
+                fx
+              </span>
+              <span className="font-mono text-emerald-100 text-[11px]">
+                =SELECT * FROM employees WHERE status IN ('Active', 'Inactive') ORDER BY employee_id
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 bg-emerald-700/60 text-emerald-100 px-2 py-0.5 rounded text-[10px] font-medium">
+                <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+                Live MySQL 8.x Feed ({employees.length} rows)
+              </span>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto max-h-[600px]">
+            <table className="w-full text-xs text-left border-collapse">
+              <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300 sticky top-0 z-10 select-none">
+                <tr className="border-b border-slate-300 bg-slate-200/80 text-[10px] text-slate-500 text-center">
+                  <th className="w-10 py-1 border-r border-slate-300">#</th>
+                  <th className="py-1 px-3 border-r border-slate-300">A</th>
+                  <th className="py-1 px-3 border-r border-slate-300">B</th>
+                  <th className="py-1 px-3 border-r border-slate-300">C</th>
+                  <th className="py-1 px-3 border-r border-slate-300">D</th>
+                  <th className="py-1 px-3 border-r border-slate-300">E</th>
+                  <th className="py-1 px-3 border-r border-slate-300">F</th>
+                  <th className="py-1 px-3 border-r border-slate-300">G</th>
+                  <th className="py-1 px-3 border-r border-slate-300">H</th>
+                  <th className="py-1 px-3">I</th>
                 </tr>
-              ) : employees.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="py-8 text-center text-slate-400">No employees match your search criteria.</td>
+                  <th className="w-10 py-2.5 text-center border-r border-slate-300 bg-slate-100">Row</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300">EMP_ID</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300">EMPLOYEE_NAME</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300">EMAIL_ADDRESS</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300">DEPARTMENT</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300">DESIGNATION</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300 text-right">BASIC_SALARY (₹)</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300">JOINING_DATE</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300 text-center">STATUS</th>
+                  <th className="py-2.5 px-3 text-center">EXCEL_ACTIONS</th>
                 </tr>
-              ) : (
-                employees.map((emp) => (
-                  <tr key={emp.employee_id} className="hover:bg-slate-50 transition">
-                    <td className="py-3 px-4 font-mono font-semibold text-slate-700">
-                      EMP-{String(emp.employee_id).padStart(4, '0')}
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-900">{emp.employee_name}</div>
-                      <div className="text-[11px] text-slate-500">{emp.email} &bull; {emp.phone || 'No phone'}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="text-slate-800 font-medium">{emp.designation}</div>
-                      <div className="text-[11px] text-slate-500">{emp.department_name}</div>
-                    </td>
-                    <td className="py-3 px-4 font-mono font-semibold text-slate-900">
-                      ₹{parseFloat(emp.basic_salary).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-slate-600">
-                      {emp.joining_date}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                        emp.employment_status === 'Active'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-200 text-slate-600'
-                      }`}>
-                        {emp.employment_status}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right space-x-1">
-                      {/* View Salary Audit */}
-                      <button
-                        onClick={() => handleOpenAudit(emp)}
-                        title="View Database Trigger Salary Audit Log"
-                        className="p-1.5 text-slate-500 hover:text-purple-700 hover:bg-purple-50 rounded transition"
-                      >
-                        <History className="w-3.5 h-3.5" />
-                      </button>
-
-                      {/* Edit Profile */}
-                      <button
-                        onClick={() => handleOpenEdit(emp)}
-                        title="Edit Employee & Salary"
-                        className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded transition"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-
-                      {/* Soft Delete Toggle */}
-                      <button
-                        onClick={() => handleToggleStatus(emp)}
-                        title={`Soft Delete: Toggle status to ${emp.employment_status === 'Active' ? 'Inactive' : 'Active'}`}
-                        className="p-1.5 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded transition"
-                      >
-                        {emp.employment_status === 'Active' ? (
-                          <ToggleRight className="w-4 h-4 text-emerald-600" />
-                        ) : (
-                          <ToggleLeft className="w-4 h-4 text-slate-400" />
-                        )}
-                      </button>
-
-                      {/* Hard Delete with Cascade */}
-                      <button
-                        onClick={() => handleDelete(emp)}
-                        title="Hard Delete (ON DELETE CASCADE)"
-                        className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded transition"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+              </thead>
+              <tbody className="divide-y divide-slate-200 font-sans">
+                {loading ? (
+                  <tr>
+                    <td colSpan="10" className="py-10 text-center text-slate-400 font-mono">
+                      Synchronizing with MySQL database...
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : employees.length === 0 ? (
+                  <tr>
+                    <td colSpan="10" className="py-10 text-center text-slate-400">
+                      No records found in current worksheet filter.
+                    </td>
+                  </tr>
+                ) : (
+                  employees.map((emp, idx) => (
+                    <tr
+                      key={emp.employee_id}
+                      className="hover:bg-emerald-50/50 transition border-b border-slate-200"
+                    >
+                      <td className="w-10 py-2 text-center font-mono text-[11px] text-slate-400 bg-slate-50 border-r border-slate-300 select-none">
+                        {idx + 1}
+                      </td>
+                      <td className="py-2 px-3 font-mono font-semibold text-slate-800 border-r border-slate-200 bg-white">
+                        EMP-{String(emp.employee_id).padStart(4, '0')}
+                      </td>
+                      <td className="py-2 px-3 font-medium text-slate-900 border-r border-slate-200 bg-white">
+                        {emp.employee_name}
+                      </td>
+                      <td className="py-2 px-3 text-slate-600 border-r border-slate-200 font-mono text-[11px] bg-white">
+                        {emp.email}
+                      </td>
+                      <td className="py-2 px-3 text-slate-700 border-r border-slate-200 bg-white">
+                        {emp.department_name}
+                      </td>
+                      <td className="py-2 px-3 text-slate-700 border-r border-slate-200 bg-white">
+                        {emp.designation}
+                      </td>
+                      <td className="py-2 px-3 font-mono font-bold text-slate-900 text-right border-r border-slate-200 bg-emerald-50/20">
+                        ₹{parseFloat(emp.basic_salary).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-2 px-3 font-mono text-[11px] text-slate-600 border-r border-slate-200 bg-white">
+                        {emp.joining_date}
+                      </td>
+                      <td className="py-2 px-3 text-center border-r border-slate-200 bg-white">
+                        <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                          emp.employment_status === 'Active'
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            : 'bg-rose-100 text-rose-800 border border-rose-300'
+                        }`}>
+                          {emp.employment_status}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 text-center bg-white space-x-1">
+                        <button
+                          onClick={() => handleOpenEdit(emp)}
+                          title="Edit Row"
+                          className="px-2 py-0.5 text-[11px] font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 rounded border border-blue-200"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => handleToggleStatus(emp)}
+                          title="Toggle Status (Active / Inactive)"
+                          className="px-2 py-0.5 text-[11px] font-medium bg-amber-50 text-amber-700 hover:bg-amber-100 rounded border border-amber-200"
+                        >
+                          {emp.employment_status === 'Active' ? 'Deactivate' : 'Activate'}
+                        </button>
+                        <button
+                          onClick={() => handleDelete(emp)}
+                          title="Remove Row (Delete from Database & Excel)"
+                          className="px-2 py-0.5 text-[11px] font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 rounded border border-rose-200"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Excel Status Bar */}
+          <div className="bg-slate-100 border-t border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between text-[11px] text-slate-600">
+            <div className="flex items-center gap-4">
+              <span className="font-semibold text-emerald-800 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
+                READY
+              </span>
+              <span>Count: <strong>{employees.length}</strong></span>
+              <span>Total Payroll: <strong>₹{employees.reduce((acc, e) => acc + parseFloat(e.basic_salary || 0), 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-slate-500 font-mono text-[10px]">Database: MySQL 8.x (smart_employee_db.employees)</span>
+            </div>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                <tr>
+                  <th className="py-3 px-4">Emp ID</th>
+                  <th className="py-3 px-4">Employee Details</th>
+                  <th className="py-3 px-4">Department & Role</th>
+                  <th className="py-3 px-4">Basic Salary</th>
+                  <th className="py-3 px-4">Joining Date</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading ? (
+                  <tr>
+                    <td colSpan="7" className="py-8 text-center text-slate-400">Loading employee roster...</td>
+                  </tr>
+                ) : employees.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="py-8 text-center text-slate-400">No employees match your search criteria.</td>
+                  </tr>
+                ) : (
+                  employees.map((emp) => (
+                    <tr key={emp.employee_id} className="hover:bg-slate-50 transition">
+                      <td className="py-3 px-4 font-mono font-semibold text-slate-700">
+                        EMP-{String(emp.employee_id).padStart(4, '0')}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-900">{emp.employee_name}</div>
+                        <div className="text-[11px] text-slate-500">{emp.email} &bull; {emp.phone || 'No phone'}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="text-slate-800 font-medium">{emp.designation}</div>
+                        <div className="text-[11px] text-slate-500">{emp.department_name}</div>
+                      </td>
+                      <td className="py-3 px-4 font-mono font-semibold text-slate-900">
+                        ₹{parseFloat(emp.basic_salary).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-slate-600">
+                        {emp.joining_date}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                          emp.employment_status === 'Active'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-slate-200 text-slate-600'
+                        }`}>
+                          {emp.employment_status}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right space-x-1">
+                        {/* View Salary Audit */}
+                        <button
+                          onClick={() => handleOpenAudit(emp)}
+                          title="View Database Trigger Salary Audit Log"
+                          className="p-1.5 text-slate-500 hover:text-purple-700 hover:bg-purple-50 rounded transition"
+                        >
+                          <History className="w-3.5 h-3.5" />
+                        </button>
+
+                        {/* Edit Profile */}
+                        <button
+                          onClick={() => handleOpenEdit(emp)}
+                          title="Edit Employee & Salary"
+                          className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded transition"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+
+                        {/* Soft Delete Toggle */}
+                        <button
+                          onClick={() => handleToggleStatus(emp)}
+                          title={`Soft Delete: Toggle status to ${emp.employment_status === 'Active' ? 'Inactive' : 'Active'}`}
+                          className="p-1.5 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded transition"
+                        >
+                          {emp.employment_status === 'Active' ? (
+                            <ToggleRight className="w-4 h-4 text-emerald-600" />
+                          ) : (
+                            <ToggleLeft className="w-4 h-4 text-slate-400" />
+                          )}
+                        </button>
+
+                        {/* Hard Delete with Cascade */}
+                        <button
+                          onClick={() => handleDelete(emp)}
+                          title="Hard Delete (ON DELETE CASCADE)"
+                          className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* ADD EMPLOYEE MODAL */}
       {showAddModal && (
