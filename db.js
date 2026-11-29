@@ -94,7 +94,14 @@ const inMemoryData = {
     { audit_id: 2, employee_id: 2, old_salary: 70000, new_salary: 78000, changed_at: '2026-04-01 10:00:00', changed_by: 'Annual Appraisal Committee' }
   ],
   leave_requests: [
-    { leave_id: 1, employee_id: 2, leave_type: 'Medical Leave', start_date: '2026-11-04', end_date: '2026-11-04', reason: 'Fever and viral throat infection.', leave_status: 'Approved', applied_date: '2026-11-03', action_by: 'admin', action_comment: 'Approved' }
+    { leave_id: 1, employee_id: 2, leave_type: 'Medical Leave', start_date: '2026-11-04', end_date: '2026-11-04', reason: 'Fever and viral throat infection.', leave_status: 'Approved', applied_date: '2026-11-03', action_by: 'admin', action_comment: 'Get well soon. Approved.' },
+    { leave_id: 2, employee_id: 6, leave_type: 'Casual Leave', start_date: '2026-11-05', end_date: '2026-11-05', reason: 'Personal family function.', leave_status: 'Approved', applied_date: '2026-11-01', action_by: 'admin', action_comment: 'Approved as per casual quota.' },
+    { leave_id: 3, employee_id: 3, leave_type: 'Vacation Leave', start_date: '2026-11-16', end_date: '2026-11-18', reason: 'Annual family trip to Himachal.', leave_status: 'Pending', applied_date: '2026-11-05', action_by: null, action_comment: null },
+    { leave_id: 4, employee_id: 7, leave_type: 'Casual Leave', start_date: '2026-11-20', end_date: '2026-11-21', reason: 'Relocation to new apartment.', leave_status: 'Pending', applied_date: '2026-11-06', action_by: null, action_comment: null },
+    { leave_id: 5, employee_id: 1, leave_type: 'Conference Leave', start_date: '2026-11-25', end_date: '2026-11-26', reason: 'Speaker at National Web Dev Summit.', leave_status: 'Approved', applied_date: '2026-10-28', action_by: 'admin', action_comment: 'Approved. Sponsored attendance.' },
+    { leave_id: 6, employee_id: 8, leave_type: 'Sick Leave', start_date: '2026-10-15', end_date: '2026-10-16', reason: 'Migraine attack.', leave_status: 'Approved', applied_date: '2026-10-14', action_by: 'admin', action_comment: 'Approved.' },
+    { leave_id: 7, employee_id: 10, leave_type: 'Personal Leave', start_date: '2026-10-20', end_date: '2026-10-22', reason: 'Wedding preparation.', leave_status: 'Rejected', applied_date: '2026-10-10', action_by: 'admin', action_comment: 'Sprint release blackout period.' },
+    { leave_id: 8, employee_id: 1, leave_type: 'Casual Leave', start_date: '2026-12-05', end_date: '2026-12-06', reason: 'Family celebration and personal commitment.', leave_status: 'Pending', applied_date: '2026-11-28', action_by: null, action_comment: null }
   ]
 };
 
@@ -103,6 +110,7 @@ let nextLogId = 4;
 let nextUserId = 14;
 let nextDeptId = 6;
 let nextAttId = 6;
+let nextLeaveId = 9;
 
 function makeMutationResult(insertId, affectedRows = 1) {
   const obj = {
@@ -614,7 +622,19 @@ function executeInMemoryQuery(sql, params = []) {
     return inMemoryData.salary_audit;
   }
 
-  // 14. LEAVES
+  // 14a. CHECK OVERLAPPING LEAVES
+  if (/FROM\s+leave_requests/i.test(norm) && /leave_status\s+IN/i.test(norm) && /end_date/i.test(norm)) {
+    const eid = parseInt(params[0], 10);
+    const reqStart = String(params[1]);
+    const reqEnd = String(params[2]);
+    return inMemoryData.leave_requests.filter(l => 
+      l.employee_id === eid &&
+      (l.leave_status === 'Pending' || l.leave_status === 'Approved') &&
+      (reqStart <= l.end_date && reqEnd >= l.start_date)
+    );
+  }
+
+  // 14. LEAVES SELECT
   if (/FROM\s+leave_requests/i.test(norm) && /SELECT/i.test(norm)) {
     let records = inMemoryData.leave_requests;
     if (/WHERE\s+(l\.)?employee_id\s*=\s*\?/i.test(norm)) {
@@ -624,11 +644,17 @@ function executeInMemoryQuery(sql, params = []) {
     return records.map(l => {
       const emp = inMemoryData.employees.find(e => e.employee_id === l.employee_id);
       const dept = emp ? inMemoryData.departments.find(d => d.department_id === emp.department_id) : null;
+      let duration = 1;
+      try {
+        const s = new Date(l.start_date);
+        const e = new Date(l.end_date);
+        duration = Math.max(1, Math.round((e - s) / (1000 * 60 * 60 * 24)) + 1);
+      } catch (_) {}
       return {
         ...l,
         employee_name: emp ? emp.employee_name : `EMP-${String(l.employee_id).padStart(4, '0')}`,
         department_name: dept ? dept.department_name : 'General',
-        duration_days: 1
+        duration_days: duration
       };
     });
   }
@@ -636,7 +662,7 @@ function executeInMemoryQuery(sql, params = []) {
   // 14b. APPLY LEAVE INSERT
   if (/^INSERT\s+INTO\s+leave_requests/i.test(norm)) {
     const [empId, ltype, sdate, edate, reason] = params;
-    const newLId = inMemoryData.leave_requests.length + 1;
+    const newLId = nextLeaveId++;
     inMemoryData.leave_requests.unshift({
       leave_id: newLId,
       employee_id: parseInt(empId, 10),
@@ -650,6 +676,21 @@ function executeInMemoryQuery(sql, params = []) {
       action_comment: null
     });
     return makeMutationResult(newLId, 1);
+  }
+
+  // 14c. UPDATE LEAVE STATUS
+  if (/^UPDATE\s+leave_requests/i.test(norm)) {
+    const status = params[0];
+    const comment = params[1];
+    const lid = parseInt(params[params.length - 1], 10);
+    const lv = inMemoryData.leave_requests.find(l => l.leave_id === lid);
+    if (lv) {
+      lv.leave_status = status;
+      lv.action_comment = comment || lv.action_comment;
+      lv.action_by = 'admin';
+      return makeMutationResult(0, 1);
+    }
+    return makeMutationResult(0, 0);
   }
 
   // Default empty list

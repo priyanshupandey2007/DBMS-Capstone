@@ -89,9 +89,29 @@ export default function EmployeePortal({ activeTab, setActiveTab }) {
   const fetchMyLeaves = async () => {
     try {
       const res = await api.getMyLeaves();
-      if (res.success) setMyLeaves(res.data);
+      const storageKey = `technova_applied_leaves_${user?.employee_id}`;
+      const localLeaves = JSON.parse(localStorage.getItem(storageKey) || '[]');
+
+      if (res && res.success && Array.isArray(res.data)) {
+        // Merge with local leaves if any were applied locally
+        const serverIds = new Set(res.data.map(l => String(l.leave_id)));
+        const combined = [...res.data];
+        for (const loc of localLeaves) {
+          if (!serverIds.has(String(loc.leave_id))) {
+            combined.unshift(loc);
+          }
+        }
+        setMyLeaves(combined);
+      } else if (localLeaves.length > 0) {
+        setMyLeaves(localLeaves);
+      }
     } catch (err) {
       console.error(err);
+      const storageKey = `technova_applied_leaves_${user?.employee_id}`;
+      const localLeaves = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      if (localLeaves.length > 0) {
+        setMyLeaves(localLeaves);
+      }
     }
   };
 
@@ -108,7 +128,7 @@ export default function EmployeePortal({ activeTab, setActiveTab }) {
     fetchDashboard();
     fetchMyLeaves();
     fetchMySlips();
-  }, []);
+  }, [activeTab, user?.employee_id]);
 
   useEffect(() => {
     fetchMyAttendance();
@@ -152,8 +172,38 @@ export default function EmployeePortal({ activeTab, setActiveTab }) {
     setLeaveError('');
     setSubmittingLeave(true);
     try {
-      await api.applyLeave(leaveForm);
+      const res = await api.applyLeave(leaveForm);
       setShowLeaveModal(false);
+
+      // Compute duration
+      let durationDays = 1;
+      try {
+        const s = new Date(leaveForm.start_date);
+        const ed = new Date(leaveForm.end_date);
+        durationDays = Math.max(1, Math.round((ed - s) / (1000 * 60 * 60 * 24)) + 1);
+      } catch (_) {}
+
+      const newLeave = {
+        leave_id: res.leave_id || Date.now(),
+        employee_id: user?.employee_id,
+        leave_type: leaveForm.leave_type,
+        start_date: leaveForm.start_date,
+        end_date: leaveForm.end_date,
+        duration_days: durationDays,
+        reason: leaveForm.reason,
+        leave_status: 'Pending',
+        applied_date: today.toISOString().slice(0, 10),
+        action_comment: null
+      };
+
+      // Optimistically update list
+      setMyLeaves((prev) => [newLeave, ...prev.filter(l => l.leave_id !== newLeave.leave_id)]);
+
+      // Save to localStorage for this employee
+      const storageKey = `technova_applied_leaves_${user?.employee_id}`;
+      const prevSaved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      localStorage.setItem(storageKey, JSON.stringify([newLeave, ...prevSaved]));
+
       setLeaveForm({
         leave_type: 'Casual Leave',
         start_date: today.toISOString().slice(0, 10),
