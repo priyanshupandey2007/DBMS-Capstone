@@ -160,10 +160,33 @@ router.get('/employee', authenticateToken, async (req, res) => {
     const currentYear = now.getFullYear();
 
     // 1. Employee profile summary
+    let profile = null;
     const profileRows = await db.query(
       `SELECT * FROM vw_employee_details WHERE employee_id = ?`,
       [empId]
     );
+    if (profileRows && profileRows.length > 0) {
+      profile = profileRows[0];
+    } else {
+      // Direct query fallback from employees table
+      const empRows = await db.query(
+        `SELECT e.*, d.department_name 
+         FROM employees e 
+         LEFT JOIN departments d ON e.department_id = d.department_id 
+         WHERE e.employee_id = ?`,
+        [empId]
+      );
+      if (empRows && empRows.length > 0) {
+        const emp = empRows[0];
+        const basic = parseFloat(emp.basic_salary || 0);
+        profile = {
+          ...emp,
+          hra: parseFloat((basic * 0.4).toFixed(2)),
+          da: parseFloat((basic * 0.2).toFixed(2)),
+          gross_salary: parseFloat((basic * 1.6).toFixed(2))
+        };
+      }
+    }
 
     // 2. Today's attendance status
     const todaySwipe = await db.query(
@@ -235,7 +258,8 @@ router.get('/employee', authenticateToken, async (req, res) => {
 
     res.json({
       success: true,
-      profile: profileRows[0] || {},
+      profile: profile || {},
+      todaySwipe: todaySwipe[0] || null,
       todayAttendance: todaySwipe[0] || null,
       monthlyAttendance: {
         month: currentMonth,

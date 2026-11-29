@@ -61,7 +61,16 @@ const inMemoryData = {
     { user_id: 1, username: 'admin', password_hash: 'scrypt:32768:8:1$VFBIFB7ikDPZ1FMu$597edfb5c9a7acb75b465b4a0e45196596ceab9cbdea820ba6317e93f73412dacf496374cb505bac50bec824b5ccee668e9f7ac3836fe11f0379777e5754839f', role: 'Admin', employee_id: null },
     { user_id: 2, username: 'emp101', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 1 },
     { user_id: 3, username: 'emp102', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 2 },
-    { user_id: 4, username: 'emp103', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 3 }
+    { user_id: 4, username: 'emp103', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 3 },
+    { user_id: 5, username: 'emp104', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 4 },
+    { user_id: 6, username: 'emp105', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 5 },
+    { user_id: 7, username: 'emp106', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 6 },
+    { user_id: 8, username: 'emp107', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 7 },
+    { user_id: 9, username: 'emp108', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 8 },
+    { user_id: 10, username: 'emp109', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 9 },
+    { user_id: 11, username: 'emp110', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 10 },
+    { user_id: 12, username: 'emp111', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 11 },
+    { user_id: 13, username: 'emp112', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 12 }
   ],
   attendance: [
     { attendance_id: 1, employee_id: 1, attendance_date: '2026-11-28', check_in: '09:05:00', check_out: '18:10:00', status: 'Present' },
@@ -91,7 +100,7 @@ const inMemoryData = {
 
 let nextEmpId = 13;
 let nextLogId = 4;
-let nextUserId = 5;
+let nextUserId = 14;
 let nextDeptId = 6;
 let nextAttId = 6;
 
@@ -122,10 +131,27 @@ function executeInMemoryQuery(sql, params = []) {
     return [{ alive: 1 }];
   }
 
-  // 2. AUTH: SELECT users u LEFT JOIN employees ... WHERE u.username = ?
-  if (/FROM\s+users\s+u.*WHERE\s+u\.username\s*=\s*\?/i.test(norm)) {
-    const uname = String(params[0] || '').trim();
-    const user = inMemoryData.users.find(u => u.username.toLowerCase() === uname.toLowerCase());
+  // 2. AUTH LOGIN: SELECT users u
+  if (/FROM\s+users\s+u/i.test(norm) && /SELECT/i.test(norm) && !/WHERE\s+u\.user_id\s*=\s*\?/i.test(norm)) {
+    const inputVal = String(params[0] || '').trim().toLowerCase();
+    let empIdParam = null;
+    if (params.length >= 3 && params[2] !== undefined && params[2] !== null) {
+      empIdParam = parseInt(params[2], 10);
+    }
+    const matchEmp = inputVal.match(/^emp[-_]?0*(\d+)$/i);
+    const parsedEmpId = matchEmp ? parseInt(matchEmp[1], 10) : (!isNaN(parseInt(inputVal, 10)) ? parseInt(inputVal, 10) : (empIdParam && empIdParam > 0 ? empIdParam : null));
+
+    const user = inMemoryData.users.find(u => {
+      if (u.username.toLowerCase() === inputVal) return true;
+      if (parsedEmpId && u.employee_id === parsedEmpId) return true;
+      if (u.employee_id) {
+        const emp = inMemoryData.employees.find(e => e.employee_id === u.employee_id);
+        if (emp && emp.email.toLowerCase() === inputVal) return true;
+        if (emp && parsedEmpId && emp.employee_id === parsedEmpId) return true;
+      }
+      return false;
+    });
+
     if (!user) return [];
     const emp = user.employee_id ? inMemoryData.employees.find(e => e.employee_id === user.employee_id) : null;
     const dept = emp ? inMemoryData.departments.find(d => d.department_id === emp.department_id) : null;
@@ -142,6 +168,43 @@ function executeInMemoryQuery(sql, params = []) {
       employment_status: emp ? emp.employment_status : 'Active',
       department_name: dept ? dept.department_name : 'Management'
     }];
+  }
+
+  // 2b. VIEW: vw_employee_details
+  if (/FROM\s+vw_employee_details/i.test(norm)) {
+    const formatEmp = (e) => {
+      const dept = inMemoryData.departments.find(d => d.department_id === e.department_id);
+      const basic = parseFloat(e.basic_salary || 0);
+      const hra = parseFloat((basic * 0.4).toFixed(2));
+      const da = parseFloat((basic * 0.2).toFixed(2));
+      const gross = parseFloat((basic + hra + da).toFixed(2));
+      return {
+        employee_id: e.employee_id,
+        employee_name: e.employee_name,
+        email: e.email,
+        phone: e.phone || '',
+        address: e.address || '',
+        gender: e.gender || 'Other',
+        date_of_birth: e.date_of_birth,
+        joining_date: e.joining_date,
+        department_id: e.department_id,
+        department_name: dept ? dept.department_name : 'Unassigned',
+        designation: e.designation,
+        basic_salary: basic,
+        employment_status: e.employment_status,
+        hra,
+        da,
+        gross_salary: gross
+      };
+    };
+
+    if (/WHERE\s+employee_id\s*=\s*\?/i.test(norm)) {
+      const eid = parseInt(params[0], 10);
+      const emp = inMemoryData.employees.find(e => e.employee_id === eid);
+      return emp ? [formatEmp(emp)] : [];
+    }
+
+    return inMemoryData.employees.map(formatEmp);
   }
 
   // 3. AUTH ME: SELECT users u ... WHERE u.user_id = ?
@@ -407,7 +470,29 @@ function executeInMemoryQuery(sql, params = []) {
 
   // 10. ATTENDANCE SELECT
   if (/FROM\s+attendance/i.test(norm) && /SELECT/i.test(norm)) {
-    return inMemoryData.attendance.map(a => {
+    let records = inMemoryData.attendance;
+
+    // Check if query is looking for single today swipe: WHERE employee_id = ? AND attendance_date = ?
+    if (/WHERE\s+employee_id\s*=\s*\?\s+AND\s+attendance_date\s*=\s*\?/i.test(norm)) {
+      const eid = parseInt(params[0], 10);
+      const attDate = String(params[1]);
+      const matched = records.find(a => a.employee_id === eid && a.attendance_date === attDate);
+      return matched ? [{
+        attendance_id: matched.attendance_id,
+        employee_id: matched.employee_id,
+        attendance_date: matched.attendance_date,
+        check_in: matched.check_in,
+        check_out: matched.check_out,
+        status: matched.status
+      }] : [];
+    }
+
+    if (/WHERE\s+(a\.)?employee_id\s*=\s*\?/i.test(norm)) {
+      const eid = parseInt(params[0], 10);
+      records = records.filter(a => a.employee_id === eid);
+    }
+
+    return records.map(a => {
       const emp = inMemoryData.employees.find(e => e.employee_id === a.employee_id);
       const dept = emp ? inMemoryData.departments.find(d => d.department_id === emp.department_id) : null;
       return {
@@ -423,7 +508,7 @@ function executeInMemoryQuery(sql, params = []) {
     });
   }
 
-  // 10b. ATTENDANCE INSERT / UPDATE
+  // 10b. ATTENDANCE INSERT / UPDATE / CHECKIN
   if (/^INSERT\s+INTO\s+attendance/i.test(norm)) {
     const [empId, attDate, checkIn, checkOut, status] = params;
     const parsedEmpId = parseInt(empId, 10);
@@ -443,21 +528,67 @@ function executeInMemoryQuery(sql, params = []) {
         employee_id: parsedEmpId,
         attendance_date: attDate,
         check_in: checkIn || '09:00:00',
-        check_out: checkOut || '18:00:00',
+        check_out: checkOut || null,
         status: status || 'Present'
       });
       return makeMutationResult(newAttId, 1);
     }
   }
 
-  // 10c. ATTENDANCE SUMMARY FUNCTION
+  // 10c. ATTENDANCE CHECKOUT UPDATE
+  if (/^UPDATE\s+attendance/i.test(norm)) {
+    if (/check_out/i.test(norm)) {
+      const [checkOut, empId, attDate] = params;
+      const parsedEmpId = parseInt(empId, 10);
+      const existing = inMemoryData.attendance.find(a => 
+        a.employee_id === parsedEmpId && 
+        (!attDate || a.attendance_date === attDate)
+      );
+      if (existing) {
+        existing.check_out = checkOut || '18:00:00';
+        return makeMutationResult(existing.attendance_id, 1);
+      }
+    }
+    return makeMutationResult(0, 1);
+  }
+
+  // 10d. UDFs
+  if (/fn_working_days/i.test(norm)) {
+    return [{ working_days: 26 }];
+  }
+
   if (/fn_total_present_days/i.test(norm)) {
+    if (/SUM\(/i.test(norm)) {
+      return [{
+        effective_present_days: 22,
+        present_days: 20,
+        late_days: 2,
+        half_days: 0,
+        absent_days: 2
+      }];
+    }
     return [{ effective_present_days: 22 }];
   }
 
   // 11. PAYROLL
   if (/FROM\s+payroll/i.test(norm)) {
-    return inMemoryData.payroll;
+    let records = inMemoryData.payroll;
+    if (/WHERE\s+(p\.)?employee_id\s*=\s*\?/i.test(norm)) {
+      const eid = parseInt(params[0], 10);
+      records = records.filter(p => p.employee_id === eid);
+    }
+    return records.map(p => {
+      const emp = inMemoryData.employees.find(e => e.employee_id === p.employee_id);
+      const dept = emp ? inMemoryData.departments.find(d => d.department_id === emp.department_id) : null;
+      return {
+        ...p,
+        employee_name: emp ? emp.employee_name : `EMP-${String(p.employee_id).padStart(4, '0')}`,
+        designation: emp ? emp.designation : 'Employee',
+        department_name: dept ? dept.department_name : 'General',
+        gross_salary: (parseFloat(p.basic_salary || 0) + parseFloat(p.allowances || 0)),
+        generated_date: p.payment_date || '2026-11-25'
+      };
+    });
   }
 
   // 12. ACTIVITY LOGS / EXCEL LOGS
@@ -484,8 +615,41 @@ function executeInMemoryQuery(sql, params = []) {
   }
 
   // 14. LEAVES
-  if (/FROM\s+leave_requests/i.test(norm)) {
-    return inMemoryData.leave_requests;
+  if (/FROM\s+leave_requests/i.test(norm) && /SELECT/i.test(norm)) {
+    let records = inMemoryData.leave_requests;
+    if (/WHERE\s+(l\.)?employee_id\s*=\s*\?/i.test(norm)) {
+      const eid = parseInt(params[0], 10);
+      records = records.filter(l => l.employee_id === eid);
+    }
+    return records.map(l => {
+      const emp = inMemoryData.employees.find(e => e.employee_id === l.employee_id);
+      const dept = emp ? inMemoryData.departments.find(d => d.department_id === emp.department_id) : null;
+      return {
+        ...l,
+        employee_name: emp ? emp.employee_name : `EMP-${String(l.employee_id).padStart(4, '0')}`,
+        department_name: dept ? dept.department_name : 'General',
+        duration_days: 1
+      };
+    });
+  }
+
+  // 14b. APPLY LEAVE INSERT
+  if (/^INSERT\s+INTO\s+leave_requests/i.test(norm)) {
+    const [empId, ltype, sdate, edate, reason] = params;
+    const newLId = inMemoryData.leave_requests.length + 1;
+    inMemoryData.leave_requests.unshift({
+      leave_id: newLId,
+      employee_id: parseInt(empId, 10),
+      leave_type: ltype,
+      start_date: sdate,
+      end_date: edate,
+      reason: reason || '',
+      leave_status: 'Pending',
+      applied_date: new Date().toISOString().slice(0, 10),
+      action_by: null,
+      action_comment: null
+    });
+    return makeMutationResult(newLId, 1);
   }
 
   // Default empty list

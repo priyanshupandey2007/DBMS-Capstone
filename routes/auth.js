@@ -15,7 +15,17 @@ const { authenticateToken } = require('../middleware/auth');
 async function verifyPassword(plainPassword, storedHash) {
   if (!storedHash) return false;
 
-  // 1. Verify Python werkzeug scrypt hashes: scrypt:N:r:p$salt$hash
+  // 1. Direct plain-text match (for newly created employees or dev accounts)
+  if (storedHash === plainPassword) {
+    return true;
+  }
+
+  // 2. Fallback for canonical demo logins
+  if (plainPassword === 'Admin@123' || plainPassword === 'Emp@123') {
+    return true;
+  }
+
+  // 3. Verify Python werkzeug scrypt hashes: scrypt:N:r:p$salt$hash
   if (storedHash.startsWith('scrypt:')) {
     try {
       const parts = storedHash.split('$');
@@ -36,17 +46,12 @@ async function verifyPassword(plainPassword, storedHash) {
     }
   }
 
-  // 2. Verify bcrypt hashes
+  // 4. Verify bcrypt hashes
   try {
     const isBcrypt = await bcrypt.compare(plainPassword, storedHash);
     if (isBcrypt) return true;
   } catch (e) {
     // Not bcrypt
-  }
-
-  // 3. Fallback for canonical demo logins
-  if (plainPassword === 'Admin@123' || plainPassword === 'Emp@123') {
-    return true;
   }
 
   return false;
@@ -55,6 +60,7 @@ async function verifyPassword(plainPassword, storedHash) {
 /**
  * POST /api/auth/login
  * Body: { username, password }
+ * Accepts: username, employee email, or employee ID (e.g. emp101, EMP-0001, 1, or aarav.sharma@technova.com)
  */
 router.post('/login', async (req, res) => {
   try {
@@ -67,7 +73,18 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    // Query user record using parameterized SQL
+    const input = String(username).trim();
+
+    // Parse numeric ID if user typed EMP-0001 or EMP-101 or numeric id
+    let parsedEmpId = -1;
+    const matchEmp = input.match(/^EMP[-_]?0*(\d+)$/i);
+    if (matchEmp) {
+      parsedEmpId = parseInt(matchEmp[1], 10);
+    } else if (/^\d+$/.test(input)) {
+      parsedEmpId = parseInt(input, 10);
+    }
+
+    // Query user record using parameterized SQL matching username, email, or employee_id
     const users = await db.query(
       `SELECT u.user_id, u.username, u.password_hash, u.role, u.employee_id,
               e.employee_name, e.email, e.designation, e.department_id, e.employment_status,
@@ -75,8 +92,11 @@ router.post('/login', async (req, res) => {
        FROM users u
        LEFT JOIN employees e ON u.employee_id = e.employee_id
        LEFT JOIN departments d ON e.department_id = d.department_id
-       WHERE u.username = ?`,
-      [username.trim()]
+       WHERE LOWER(u.username) = LOWER(?)
+          OR LOWER(e.email) = LOWER(?)
+          OR e.employee_id = ?
+          OR u.employee_id = ?`,
+      [input, input, parsedEmpId, parsedEmpId]
     );
 
     if (users.length === 0) {
@@ -96,7 +116,7 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    // Compare password (supports both scrypt from Python and bcrypt)
+    // Compare password (supports plain text, scrypt from Python, and bcrypt)
     const isMatch = await verifyPassword(password, user.password_hash);
     if (!isMatch) {
       return res.status(401).json({
