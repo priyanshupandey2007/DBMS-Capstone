@@ -7,6 +7,30 @@ export default function SalarySlipModal({ payrollId, onClose }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  // Push a history entry so the browser Back button closes the modal
+  useEffect(() => {
+    if (!payrollId) return;
+    window.history.pushState({ salarySlipModal: true }, '');
+    const handlePopState = () => onClose();
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      // If the modal was closed via the X button (not Back), pop the state we pushed
+      if (window.history.state?.salarySlipModal) {
+        window.history.back();
+      }
+    };
+  }, [payrollId]);
+
+  // ESC key closes the modal
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   useEffect(() => {
     async function loadSlip() {
       try {
@@ -33,11 +57,14 @@ export default function SalarySlipModal({ payrollId, onClose }) {
   if (!payrollId) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden animate-fadeIn">
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden animate-fadeIn my-4">
         
-        {/* Modal Top Bar (Hidden during print) */}
-        <div className="bg-slate-50 px-6 py-3.5 border-b border-slate-200 flex items-center justify-between no-print">
+        {/* Modal Top Bar — STICKY so it stays visible while scrolling (Hidden during print) */}
+        <div className="bg-slate-50 px-6 py-3.5 border-b border-slate-200 flex items-center justify-between no-print sticky top-0 z-10 shadow-sm">
           <div className="flex items-center space-x-2">
             <span className="font-semibold text-slate-800 text-sm">Official Salary Slip Document</span>
             {data?.slip?.payment_status === 'Paid' ? (
@@ -198,6 +225,17 @@ export default function SalarySlipModal({ payrollId, onClose }) {
               {/* Footer Note */}
               <div className="text-center text-[10px] text-slate-400 border-t border-slate-200 pt-3">
                 * This document is generated electronically by TechNova Smart Employee Management System.
+              </div>
+
+              {/* Close Button at Bottom — always reachable without scrolling up */}
+              <div className="no-print flex justify-center pt-4 pb-2">
+                <button
+                  onClick={onClose}
+                  className="inline-flex items-center space-x-2 px-6 py-2.5 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-900 transition shadow"
+                >
+                  <X className="w-4 h-4" />
+                  <span>Close Salary Slip</span>
+                </button>
               </div>
 
             </div>
