@@ -25,7 +25,8 @@ router.get('/', authenticateToken, requireAdmin, async (req, res) => {
         DATE_FORMAT(a.attendance_date, '%Y-%m-%d') AS attendance_date,
         TIME_FORMAT(a.check_in, '%H:%i') AS check_in,
         TIME_FORMAT(a.check_out, '%H:%i') AS check_out,
-        a.status
+        a.status,
+        COALESCE(a.work_mode, 'Office (Biometric)') AS work_mode
       FROM attendance a
       JOIN employees e ON a.employee_id = e.employee_id
       LEFT JOIN departments d ON e.department_id = d.department_id
@@ -88,7 +89,8 @@ router.get('/my', authenticateToken, async (req, res) => {
         DATE_FORMAT(attendance_date, '%Y-%m-%d') AS attendance_date,
         TIME_FORMAT(check_in, '%H:%i') AS check_in,
         TIME_FORMAT(check_out, '%H:%i') AS check_out,
-        status
+        status,
+        COALESCE(work_mode, 'Office (Biometric)') AS work_mode
        FROM attendance
        WHERE employee_id = ? 
          AND MONTH(attendance_date) = ? 
@@ -122,7 +124,7 @@ router.get('/my', authenticateToken, async (req, res) => {
  */
 router.post('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const { employee_id, attendance_date, check_in, check_out, status } = req.body;
+    const { employee_id, attendance_date, check_in, check_out, status, work_mode } = req.body;
 
     if (!employee_id || !attendance_date || !status) {
       return res.status(400).json({
@@ -131,20 +133,25 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
       });
     }
 
+    const validModes = ['Office (Biometric)', 'Home (WFH)'];
+    const resolvedMode = validModes.includes(work_mode) ? work_mode : 'Office (Biometric)';
+
     // Insert or update on duplicate key (employee_id + attendance_date)
     await db.query(
-      `INSERT INTO attendance (employee_id, attendance_date, check_in, check_out, status)
-       VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO attendance (employee_id, attendance_date, check_in, check_out, status, work_mode)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          check_in = VALUES(check_in),
          check_out = VALUES(check_out),
-         status = VALUES(status)`,
+         status = VALUES(status),
+         work_mode = VALUES(work_mode)`,
       [
         employee_id,
         attendance_date,
         check_in || null,
         check_out || null,
-        status
+        status,
+        resolvedMode
       ]
     );
 
@@ -160,7 +167,7 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
 
 /**
  * POST /api/attendance/checkin
- * Employee or Admin: Self punch in for today
+ * Employee or Admin: Self punch in for today (requires permission & work_mode)
  */
 router.post('/checkin', authenticateToken, async (req, res) => {
   try {
@@ -172,6 +179,17 @@ router.post('/checkin', authenticateToken, async (req, res) => {
       return res.status(400).json({ success: false, message: 'No employee account linked.' });
     }
 
+    const { work_mode, permission_granted } = req.body || {};
+    if (permission_granted !== true) {
+      return res.status(400).json({
+        success: false,
+        message: 'Punch-in permission is required before recording attendance.'
+      });
+    }
+
+    const validModes = ['Office (Biometric)', 'Home (WFH)'];
+    const resolvedMode = validModes.includes(work_mode) ? work_mode : 'Office (Biometric)';
+
     const today = new Date().toISOString().slice(0, 10);
     const nowTime = new Date().toTimeString().slice(0, 8);
 
@@ -182,18 +200,20 @@ router.post('/checkin', authenticateToken, async (req, res) => {
     const initialStatus = isLate ? 'Late' : 'Present';
 
     await db.query(
-      `INSERT INTO attendance (employee_id, attendance_date, check_in, status)
-       VALUES (?, ?, ?, ?)
+      `INSERT INTO attendance (employee_id, attendance_date, check_in, status, work_mode)
+       VALUES (?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          check_in = COALESCE(check_in, VALUES(check_in)),
-         status = COALESCE(status, VALUES(status))`,
-      [empId, today, nowTime, initialStatus]
+         status = COALESCE(status, VALUES(status)),
+         work_mode = COALESCE(work_mode, VALUES(work_mode))`,
+      [empId, today, nowTime, initialStatus, resolvedMode]
     );
 
     res.json({
       success: true,
-      message: `Punch-in recorded at ${nowTime.slice(0, 5)} (${initialStatus}).`,
+      message: `Punch-in recorded at ${nowTime.slice(0, 5)} (${initialStatus}) via ${resolvedMode}.`,
       status: initialStatus,
+      work_mode: resolvedMode,
       check_in: nowTime.slice(0, 5)
     });
   } catch (error) {

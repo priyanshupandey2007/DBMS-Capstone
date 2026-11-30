@@ -13,7 +13,11 @@ import {
   AlertCircle,
   X,
   ChevronRight,
-  TrendingUp
+  TrendingUp,
+  Home,
+  Building2,
+  ShieldCheck,
+  MapPin
 } from 'lucide-react';
 import SalarySlipModal from '../components/SalarySlipModal';
 
@@ -25,6 +29,12 @@ export default function EmployeePortal({ activeTab, setActiveTab }) {
   const [loading, setLoading] = useState(true);
   const [punchMsg, setPunchMsg] = useState('');
   const [punchLoading, setPunchLoading] = useState(false);
+
+  // Punch-In Permission & Work Mode Modal
+  const [showPunchModal, setShowPunchModal] = useState(false);
+  const [punchMode, setPunchMode] = useState('Office (Biometric)');
+  const [punchPermission, setPunchPermission] = useState(false);
+  const [locationStatus, setLocationStatus] = useState(''); // '', 'requesting', 'granted', 'denied'
 
   // Tab views within portal if navigated via sidebar
   // subTabs: 'overview', 'attendance', 'leaves', 'payroll'
@@ -89,21 +99,8 @@ export default function EmployeePortal({ activeTab, setActiveTab }) {
   const fetchMyLeaves = async () => {
     try {
       const res = await api.getMyLeaves();
-      const storageKey = `technova_applied_leaves_${user?.employee_id}`;
-      const localLeaves = JSON.parse(localStorage.getItem(storageKey) || '[]');
-
       if (res && res.success && Array.isArray(res.data)) {
-        // Merge with local leaves if any were applied locally
-        const serverIds = new Set(res.data.map(l => String(l.leave_id)));
-        const combined = [...res.data];
-        for (const loc of localLeaves) {
-          if (!serverIds.has(String(loc.leave_id))) {
-            combined.unshift(loc);
-          }
-        }
-        setMyLeaves(combined);
-      } else if (localLeaves.length > 0) {
-        setMyLeaves(localLeaves);
+        setMyLeaves(res.data);
       }
     } catch (err) {
       console.error(err);
@@ -134,12 +131,46 @@ export default function EmployeePortal({ activeTab, setActiveTab }) {
     fetchMyAttendance();
   }, [attMonth, attYear]);
 
-  // Handle Punch In
-  const handlePunchIn = async () => {
+  // Open Punch-In Permission Modal
+  const handleOpenPunchModal = () => {
+    setPunchMode('Office (Biometric)');
+    setPunchPermission(false);
+    setLocationStatus('');
+    setPunchMsg('');
+    setShowPunchModal(true);
+  };
+
+  // Optional Browser Geolocation Permission Check
+  const handleRequestLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationStatus('denied');
+      return;
+    }
+    setLocationStatus('requesting');
+    navigator.geolocation.getCurrentPosition(
+      () => {
+        setLocationStatus('granted');
+        setPunchPermission(true);
+      },
+      () => {
+        setLocationStatus('denied');
+      },
+      { timeout: 6000 }
+    );
+  };
+
+  // Handle Confirmed Punch In
+  const handleConfirmPunchIn = async (e) => {
+    e.preventDefault();
+    if (!punchPermission) return;
     setPunchLoading(true);
     setPunchMsg('');
     try {
-      const res = await api.checkIn();
+      const res = await api.checkIn({
+        work_mode: punchMode,
+        permission_granted: true
+      });
+      setShowPunchModal(false);
       setPunchMsg(res.message);
       fetchDashboard();
       fetchMyAttendance();
@@ -257,13 +288,22 @@ export default function EmployeePortal({ activeTab, setActiveTab }) {
 
         {/* Quick Punch In/Out Actions */}
         <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col items-center justify-center space-y-2.5">
-          <div className="flex items-center space-x-2 text-xs font-semibold text-slate-700">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-slate-700">
             <Clock className="w-4 h-4 text-brand-800" />
             <span>Today's Swipes:</span>
             {todayAttendance?.check_in ? (
-              <span className="font-mono text-emerald-700">
-                In: {todayAttendance.check_in} {todayAttendance.check_out ? `| Out: ${todayAttendance.check_out}` : ''}
-              </span>
+              <>
+                <span className="font-mono text-emerald-700">
+                  In: {todayAttendance.check_in} {todayAttendance.check_out ? `| Out: ${todayAttendance.check_out}` : ''}
+                </span>
+                <span className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                  todayAttendance.work_mode === 'Home (WFH)'
+                    ? 'bg-sky-100 text-sky-800'
+                    : 'bg-indigo-100 text-indigo-800'
+                }`}>
+                  {todayAttendance.work_mode === 'Home (WFH)' ? 'Home (WFH)' : 'Office (Biometric)'}
+                </span>
+              </>
             ) : (
               <span className="text-amber-600">Not Marked</span>
             )}
@@ -271,7 +311,7 @@ export default function EmployeePortal({ activeTab, setActiveTab }) {
 
           <div className="flex items-center space-x-2">
             <button
-              onClick={handlePunchIn}
+              onClick={handleOpenPunchModal}
               disabled={punchLoading || !!todayAttendance?.check_in}
               className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-lg text-xs font-semibold shadow-sm transition"
             >
@@ -366,6 +406,7 @@ export default function EmployeePortal({ activeTab, setActiveTab }) {
                     <th className="py-2.5 px-4">Date</th>
                     <th className="py-2.5 px-4">Check In</th>
                     <th className="py-2.5 px-4">Check Out</th>
+                    <th className="py-2.5 px-4">Punch Source</th>
                     <th className="py-2.5 px-4">Status</th>
                     <th className="py-2.5 px-4">Credit</th>
                   </tr>
@@ -373,7 +414,7 @@ export default function EmployeePortal({ activeTab, setActiveTab }) {
                 <tbody className="divide-y divide-slate-100">
                   {myAttendanceData.length === 0 ? (
                     <tr>
-                      <td colSpan="5" className="py-6 text-center text-slate-400">
+                      <td colSpan="6" className="py-6 text-center text-slate-400">
                         No swipes logged for {monthNames[attMonth]} {attYear}.
                       </td>
                     </tr>
@@ -383,6 +424,15 @@ export default function EmployeePortal({ activeTab, setActiveTab }) {
                         <td className="py-2.5 px-4 font-mono font-medium text-slate-800">{d.attendance_date}</td>
                         <td className="py-2.5 px-4 font-mono text-slate-600">{d.check_in || '—'}</td>
                         <td className="py-2.5 px-4 font-mono text-slate-600">{d.check_out || '—'}</td>
+                        <td className="py-2.5 px-4">
+                          <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            d.work_mode === 'Home (WFH)'
+                              ? 'bg-sky-100 text-sky-800'
+                              : 'bg-indigo-100 text-indigo-800'
+                          }`}>
+                            {d.work_mode || 'Office (Biometric)'}
+                          </span>
+                        </td>
                         <td className="py-2.5 px-4">
                           <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                             d.status === 'Present'
@@ -641,6 +691,122 @@ export default function EmployeePortal({ activeTab, setActiveTab }) {
                   className="px-4 py-2 bg-brand-800 hover:bg-brand-900 text-white rounded-lg font-semibold transition"
                 >
                   {submittingLeave ? 'Validating Constraints...' : 'Submit Leave Request'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* PUNCH-IN PERMISSION & WORK MODE MODAL */}
+      {showPunchModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200 animate-fadeIn">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2">
+                <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                <h2 className="text-base font-bold text-slate-900">Punch-In Permission &amp; Mode</h2>
+              </div>
+              <button onClick={() => setShowPunchModal(false)} className="p-1 text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmPunchIn} className="mt-4 space-y-4 text-xs">
+              <p className="text-slate-600">
+                Please confirm where you are punching in from today and grant permission to record your attendance.
+              </p>
+
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPunchMode('Office (Biometric)')}
+                  className={`p-3 rounded-xl border text-left transition flex flex-col space-y-1.5 ${
+                    punchMode === 'Office (Biometric)'
+                      ? 'border-brand-800 bg-brand-50 ring-2 ring-brand-700/20'
+                      : 'border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center space-x-1.5 font-bold text-slate-900">
+                    <Building2 className="w-4 h-4 text-indigo-700" />
+                    <span>Office (Biometric)</span>
+                  </div>
+                  <span className="text-[11px] text-slate-500">
+                    Punched in at office via biometric terminal.
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPunchMode('Home (WFH)')}
+                  className={`p-3 rounded-xl border text-left transition flex flex-col space-y-1.5 ${
+                    punchMode === 'Home (WFH)'
+                      ? 'border-sky-600 bg-sky-50 ring-2 ring-sky-600/20'
+                      : 'border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center space-x-1.5 font-bold text-slate-900">
+                    <Home className="w-4 h-4 text-sky-700" />
+                    <span>Home (WFH)</span>
+                  </div>
+                  <span className="text-[11px] text-slate-500">
+                    Working from home without coming to office.
+                  </span>
+                </button>
+              </div>
+
+              {/* Optional Browser Location Permission */}
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2">
+                <div className="flex items-center space-x-2 text-[11px] text-slate-600">
+                  <MapPin className="w-4 h-4 text-slate-500 shrink-0" />
+                  <span>
+                    {locationStatus === 'granted'
+                      ? 'Browser location permission granted.'
+                      : locationStatus === 'denied'
+                      ? 'Location unavailable/denied (you can still proceed).'
+                      : locationStatus === 'requesting'
+                      ? 'Requesting browser location permission...'
+                      : 'Optional: Verify browser location permission.'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRequestLocation}
+                  disabled={locationStatus === 'requesting' || locationStatus === 'granted'}
+                  className="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 disabled:opacity-60 rounded text-[11px] font-semibold text-slate-700 shrink-0"
+                >
+                  {locationStatus === 'granted' ? 'Verified ✓' : 'Allow Location'}
+                </button>
+              </div>
+
+              {/* Required Explicit Punch-In Permission */}
+              <label className="flex items-start space-x-2.5 p-3 bg-emerald-50/70 border border-emerald-200 rounded-lg cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={punchPermission}
+                  onChange={(e) => setPunchPermission(e.target.checked)}
+                  className="mt-0.5 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-600"
+                />
+                <span className="text-[11px] text-slate-700">
+                  I grant permission to record my today&apos;s punch-in time as{' '}
+                  <strong className="text-slate-900">{punchMode}</strong>.
+                </span>
+              </label>
+
+              <div className="pt-3 border-t border-slate-200 flex justify-end space-x-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPunchModal(false)}
+                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!punchPermission || punchLoading}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white rounded-lg font-semibold transition"
+                >
+                  {punchLoading ? 'Recording Punch-In...' : 'Confirm & Punch In'}
                 </button>
               </div>
             </form>

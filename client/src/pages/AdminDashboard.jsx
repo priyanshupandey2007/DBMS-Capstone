@@ -291,13 +291,14 @@ export default function AdminDashboard({ setActiveTab }) {
                 <th className="py-2 px-3">Department</th>
                 <th className="py-2 px-3">Check In</th>
                 <th className="py-2 px-3">Check Out</th>
+                <th className="py-2 px-3">Punch Source</th>
                 <th className="py-2 px-3">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {recentPunches?.length === 0 ? (
                 <tr>
-                  <td colSpan="5" className="py-4 text-center text-slate-400">No punches logged for today yet.</td>
+                  <td colSpan="6" className="py-4 text-center text-slate-400">No punches logged for today yet.</td>
                 </tr>
               ) : (
                 recentPunches?.map((punch) => (
@@ -306,6 +307,15 @@ export default function AdminDashboard({ setActiveTab }) {
                     <td className="py-2.5 px-3 text-slate-600">{punch.department_name}</td>
                     <td className="py-2.5 px-3 font-mono text-slate-700">{punch.check_in || '—'}</td>
                     <td className="py-2.5 px-3 font-mono text-slate-700">{punch.check_out || '—'}</td>
+                    <td className="py-2.5 px-3">
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                        punch.work_mode === 'Home (WFH)'
+                          ? 'bg-sky-100 text-sky-800'
+                          : 'bg-indigo-100 text-indigo-800'
+                      }`}>
+                        {punch.work_mode || 'Office (Biometric)'}
+                      </span>
+                    </td>
                     <td className="py-2.5 px-3">
                       <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                         punch.status === 'Present'

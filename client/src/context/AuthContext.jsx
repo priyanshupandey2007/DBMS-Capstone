@@ -11,13 +11,13 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
     try {
-      const saved = localStorage.getItem('technova_user');
+      const saved = sessionStorage.getItem('technova_user');
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
     }
   });
-  const [token, setToken] = useState(() => localStorage.getItem('technova_token') || null);
+  const [token, setToken] = useState(() => sessionStorage.getItem('technova_token') || null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -27,14 +27,14 @@ export const AuthProvider = ({ children }) => {
           const res = await api.getProfile();
           if (res.success && res.user) {
             setUser(res.user);
-            localStorage.setItem('technova_user', JSON.stringify(res.user));
+            sessionStorage.setItem('technova_user', JSON.stringify(res.user));
           }
         } catch {
           // Token expired or invalid
           setUser(null);
           setToken(null);
-          localStorage.removeItem('technova_user');
-          localStorage.removeItem('technova_token');
+          sessionStorage.removeItem('technova_user');
+          sessionStorage.removeItem('technova_token');
         }
       }
       setLoading(false);
@@ -47,8 +47,8 @@ export const AuthProvider = ({ children }) => {
     if (res.success) {
       setUser(res.user);
       setToken(res.token);
-      localStorage.setItem('technova_token', res.token);
-      localStorage.setItem('technova_user', JSON.stringify(res.user));
+      sessionStorage.setItem('technova_token', res.token);
+      sessionStorage.setItem('technova_user', JSON.stringify(res.user));
     }
     return res;
   };

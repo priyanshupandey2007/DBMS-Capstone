@@ -110,7 +110,8 @@ router.get('/admin', authenticateToken, requireAdmin, async (req, res) => {
         d.department_name,
         TIME_FORMAT(a.check_in, '%H:%i') AS check_in,
         TIME_FORMAT(a.check_out, '%H:%i') AS check_out,
-        a.status
+        a.status,
+        COALESCE(a.work_mode, 'Office (Biometric)') AS work_mode
       FROM attendance a
       JOIN employees e ON a.employee_id = e.employee_id
       LEFT JOIN departments d ON e.department_id = d.department_id
@@ -193,7 +194,8 @@ router.get('/employee', authenticateToken, async (req, res) => {
       `SELECT 
         TIME_FORMAT(check_in, '%H:%i') AS check_in,
         TIME_FORMAT(check_out, '%H:%i') AS check_out,
-        status
+        status,
+        COALESCE(work_mode, 'Office (Biometric)') AS work_mode
        FROM attendance
        WHERE employee_id = ? AND attendance_date = ?`,
       [empId, today]

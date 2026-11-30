@@ -14,6 +14,7 @@ export default function LeaveAdmin() {
   const [leaves, setLeaves] = useState([]);
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
 
   // Action modal
   const [activeLeave, setActiveLeave] = useState(null);
@@ -22,9 +23,10 @@ export default function LeaveAdmin() {
   const [actionError, setActionError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchLeaves = async () => {
+  const fetchLeaves = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
+      setFetchError('');
       const params = {};
       if (statusFilter) params.status = statusFilter;
       const res = await api.getLeaves(params);
@@ -32,14 +34,17 @@ export default function LeaveAdmin() {
         setLeaves(res.data);
       }
     } catch (err) {
+      if (!silent) setFetchError(err.message || 'Failed to load leave requests.');
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchLeaves();
+    fetchLeaves(false);
+    const interval = setInterval(() => fetchLeaves(true), 4000);
+    return () => clearInterval(interval);
   }, [statusFilter]);
 
   const handleOpenAction = (leave, type) => {
@@ -106,6 +111,11 @@ export default function LeaveAdmin() {
       </div>
 
       {/* Leaves Table */}
+      {fetchError && (
+        <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs">
+          <strong>Error:</strong> {fetchError}
+        </div>
+      )}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">

@@ -28,14 +28,15 @@ export default function AttendanceAdmin() {
     attendance_date: new Date().toISOString().slice(0, 10),
     check_in: '09:00',
     check_out: '18:00',
-    status: 'Present'
+    status: 'Present',
+    work_mode: 'Office (Biometric)'
   });
   const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchAttendance = async () => {
+  const fetchAttendance = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const params = { date: selectedDate };
       if (selectedDept) params.department_id = selectedDept;
       if (statusFilter) params.status = statusFilter;
@@ -47,7 +48,7 @@ export default function AttendanceAdmin() {
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -69,7 +70,9 @@ export default function AttendanceAdmin() {
   }, []);
 
   useEffect(() => {
-    fetchAttendance();
+    fetchAttendance(false);
+    const interval = setInterval(() => fetchAttendance(true), 4000);
+    return () => clearInterval(interval);
   }, [selectedDate, selectedDept, statusFilter]);
 
   const handleOpenMark = (record = null) => {
@@ -79,7 +82,8 @@ export default function AttendanceAdmin() {
         attendance_date: record.attendance_date,
         check_in: record.check_in || '09:00',
         check_out: record.check_out || '18:00',
-        status: record.status
+        status: record.status,
+        work_mode: record.work_mode || 'Office (Biometric)'
       });
     } else {
       setModalForm({
@@ -87,7 +91,8 @@ export default function AttendanceAdmin() {
         attendance_date: selectedDate,
         check_in: '09:00',
         check_out: '18:00',
-        status: 'Present'
+        status: 'Present',
+        work_mode: 'Office (Biometric)'
       });
     }
     setModalError('');
@@ -104,7 +109,8 @@ export default function AttendanceAdmin() {
         attendance_date: modalForm.attendance_date,
         check_in: modalForm.status === 'Absent' ? null : modalForm.check_in,
         check_out: modalForm.status === 'Absent' ? null : modalForm.check_out,
-        status: modalForm.status
+        status: modalForm.status,
+        work_mode: modalForm.work_mode
       });
       setShowMarkModal(false);
       fetchAttendance();
@@ -194,6 +200,7 @@ export default function AttendanceAdmin() {
                 <th className="py-3 px-4">Department</th>
                 <th className="py-3 px-4">Check In</th>
                 <th className="py-3 px-4">Check Out</th>
+                <th className="py-3 px-4">Punch Source</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4">Credit Units</th>
                 <th className="py-3 px-4 text-right">Action</th>
@@ -202,11 +209,11 @@ export default function AttendanceAdmin() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan="8" className="py-8 text-center text-slate-400">Loading attendance data...</td>
+                  <td colSpan="9" className="py-8 text-center text-slate-400">Loading attendance data...</td>
                 </tr>
               ) : attendance.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="py-8 text-center text-slate-400">
+                  <td colSpan="9" className="py-8 text-center text-slate-400">
                     No attendance records found for {selectedDate}.
                   </td>
                 </tr>
@@ -222,6 +229,15 @@ export default function AttendanceAdmin() {
                       <td className="py-3 px-4 text-slate-600">{rec.department_name}</td>
                       <td className="py-3 px-4 font-mono text-slate-700">{rec.check_in || '—'}</td>
                       <td className="py-3 px-4 font-mono text-slate-700">{rec.check_out || '—'}</td>
+                      <td className="py-3 px-4">
+                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                          rec.work_mode === 'Home (WFH)'
+                            ? 'bg-sky-100 text-sky-800'
+                            : 'bg-indigo-100 text-indigo-800'
+                        }`}>
+                          {rec.work_mode || 'Office (Biometric)'}
+                        </span>
+                      </td>
                       <td className="py-3 px-4">
                         <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
                           rec.status === 'Present'
@@ -318,7 +334,19 @@ export default function AttendanceAdmin() {
               </div>
 
               {modalForm.status !== 'Absent' && (
-                <div className="grid grid-cols-2 gap-3">
+                <>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Punch Source / Work Mode</label>
+                    <select
+                      value={modalForm.work_mode}
+                      onChange={(e) => setModalForm({ ...modalForm, work_mode: e.target.value })}
+                      className="w-full p-2 border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-700"
+                    >
+                      <option value="Office (Biometric)">Office (Biometric)</option>
+                      <option value="Home (WFH)">Home (WFH)</option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">Check In Time</label>
                     <input
@@ -338,6 +366,7 @@ export default function AttendanceAdmin() {
                     />
                   </div>
                 </div>
+                </>
               )}
 
               <div className="pt-3 border-t border-slate-200 flex justify-end space-x-2">

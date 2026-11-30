@@ -6,7 +6,7 @@
 const BASE_URL = '/api';
 
 async function request(endpoint, options = {}) {
-  const token = localStorage.getItem('technova_token');
+  const token = sessionStorage.getItem('technova_token');
   const headers = {
     'Content-Type': 'application/json',
     ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
@@ -36,8 +36,8 @@ export const api = {
   login: (credentials) => request('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
   getProfile: () => request('/auth/me'),
   logout: () => {
-    localStorage.removeItem('technova_token');
-    localStorage.removeItem('technova_user');
+    sessionStorage.removeItem('technova_token');
+    sessionStorage.removeItem('technova_user');
     return request('/auth/logout', { method: 'POST' }).catch(() => {});
   },
 

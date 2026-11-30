@@ -113,6 +113,7 @@ CREATE TABLE `attendance` (
     `check_in` TIME NULL,
     `check_out` TIME NULL,
     `status` VARCHAR(20) NOT NULL DEFAULT 'Present',
+    `work_mode` VARCHAR(30) NOT NULL DEFAULT 'Office (Biometric)',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT `fk_att_employee` 

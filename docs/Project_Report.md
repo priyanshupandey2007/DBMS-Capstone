@@ -1,6 +1,10 @@
 # Academic Capstone Project Report
 ## Smart Employee Management System – Payroll & Attendance
 
+**Submitted By:**
+- **Priyanshu Pandey** — Roll Number: `250173051`
+- **Archita** — Roll Number: `2501730197`
+
 **Degree:** Bachelor of Technology in Computer Science & Engineering (Semester III)  
 **Course:** Database Management Systems (CS304)  
 **Academic Year:** 2026–2027  
@@ -15,18 +19,19 @@
 3. [Objectives](#3-objectives)
 4. [Scope](#4-scope)
 5. [Existing System](#5-existing-system)
-6. [Proposed System](#6-proposed-system)
-7. [Hardware and Software Requirements](#7-hardware-and-software-requirements)
+6. [Proposed Solution](#6-proposed-solution)
+7. [Technologies Used & Requirements](#7-technologies-used--requirements)
 8. [Entity-Relationship (ER) Diagram](#8-entity-relationship-er-diagram)
 9. [Relational Schema (3NF)](#9-relational-schema-3nf)
 10. [Data Dictionary](#10-data-dictionary)
 11. [Database Normalization Analysis (UNF to 3NF)](#11-database-normalization-analysis-unf-to-3nf)
 12. [SQL Commands, Triggers, Views & Procedures](#12-sql-commands-triggers-views--procedures)
-13. [System Screenshots & Workflow Visuals](#13-system-screenshots--workflow-visuals)
+13. [Implementation Details & System Screenshots](#13-implementation-details--system-screenshots)
 14. [Testing & Verification Results](#14-testing--verification-results)
-15. [Advantages & Limitations](#15-advantages--limitations)
-16. [Future Scope](#16-future-scope)
-17. [Conclusion](#17-conclusion)
+15. [Project Outcomes](#15-project-outcomes)
+16. [Advantages & Limitations](#16-advantages--limitations)
+17. [Future Scope](#17-future-scope)
+18. [Conclusion](#18-conclusion)
 
 ---
 
@@ -78,17 +83,23 @@ The legacy or baseline operational workflow typically relies on:
 
 ---
 
-## 6. Proposed System
-The proposed **Smart Employee Management System** establishes a unified client-server architecture:
-- **Engineered on MySQL 8.x InnoDB:** Guaranteed transactional safety with full support for Atomicity, Consistency, Isolation, and Durability (ACID).
-- **Backend Driven by Python Flask & mysql-connector-python:** Direct query compilation and parameterized execution (`%s`), eliminating SQL injection vulnerabilities.
-- **Encrypted Authentication:** Modern password hashing using Werkzeug (Scrypt/PBKDF2) with strict Role-Based Access Control (RBAC).
-- **Automated Audit Logging:** Transparent salary change tracking recording the altered employee ID, previous salary, new salary, timestamp, and changing user.
-- **Dual-State Deletion Model:** Full support for standard Foreign Key cascading (`ON DELETE CASCADE`) alongside enterprise soft-delete (`employment_status = 'Inactive'`).
+## 6. Proposed Solution
+The proposed **Smart Employee Management System** establishes a unified, full-stack client-server architecture:
+- **Engineered on MySQL 8.x InnoDB (with resilient In-Memory SQL Fallback):** Guaranteed transactional safety with full support for Atomicity, Consistency, Isolation, and Durability (ACID), plus an automatic in-memory compatibility engine for cloud/serverless demos.
+- **Backend Driven by Node.js + Express.js (`mysql2/promise`):** Parameterized SQL queries (`?`), eliminating SQL injection vulnerabilities, paired with RESTful API endpoints for Auth, Employees, Departments, Attendance, Leaves, Payroll, Reports, and Dashboard analytics.
+- **Role-Based Access Control (RBAC) & Per-Tab Session Isolation:** JWT authentication with scrypt/bcrypt password verification and isolated `sessionStorage` per browser tab so Admin and Employee portals can run simultaneously in separate tabs without session collisions.
+- **Permission-Gated Attendance & Work Mode Tracking:** Employees must grant punch-in permission and select their work mode—**`Office (Biometric)`** or **`Home (WFH)`**—with full **Punch In** and **Punch Out** tracking visible to both employees and HR administrators.
+- **Real-Time Leave Workflow & Automated Audit Logging:** Employee leave applications sync immediately to the Admin Leave Approvals panel with overlap validation, alongside trigger-based salary change auditing (`salary_audit`) and live Excel export (`employees_live_data.xlsx`).
 
 ---
 
-## 7. Hardware and Software Requirements
+## 7. Technologies Used & Requirements
+
+### Technologies Used
+- **Frontend:** React 18, Vite, Tailwind CSS, Lucide React Icons, `sessionStorage`-isolated JWT auth context.
+- **Backend:** Node.js, Express.js (`server.js`), JSON Web Tokens (`jsonwebtoken`), `bcryptjs` / Node `crypto` scrypt verification, `xlsx` for live Excel synchronization.
+- **Database:** MySQL 8.0+ (InnoDB engine, 3NF schema, Stored Procedures, User-Defined Functions, Triggers, Views) with an automatic in-memory SQL compatibility engine (`db.js`) when MySQL is offline.
+- **Deployment & Tooling:** Git, Vite Production Build (`client/dist`), Vercel-compatible serverless routing (`api/index.js`, `vercel.json`).
 
 ### Hardware Requirements
 - **Processor:** Intel Core i3 / AMD Ryzen 3 (2.0 GHz) or higher.
@@ -98,12 +109,9 @@ The proposed **Smart Employee Management System** establishes a unified client-s
 
 ### Software Requirements
 - **Operating System:** Windows 10/11, Ubuntu 20.04+, or macOS 12+.
-- **Database Server:** MySQL Server 8.0+ / MariaDB 10.4.32 (InnoDB engine enabled).
-- **Programming Language:** Python 3.10 to 3.12.
-- **Web Framework:** Flask 3.0.x (WSGI Server: Werkzeug).
-- **Database Driver:** `mysql-connector-python` 9.x.
+- **Runtime & Database:** Node.js 18+, MySQL Server 8.0+ / MariaDB 10.4+ (InnoDB engine enabled).
 - **Web Browser:** Google Chrome 110+, Mozilla Firefox 110+, or Microsoft Edge.
-- **Development Tools:** Visual Studio Code, Git, MySQL Command Line Client / phpMyAdmin.
+- **Development Tools:** Visual Studio Code, Git, MySQL Command Line Client.
 
 ---
 
@@ -155,6 +163,7 @@ erDiagram
         time check_in
         time check_out
         enum status
+        varchar work_mode
     }
 
     LEAVE_REQUESTS {
@@ -281,6 +290,7 @@ Daily timestamped time and attendance records.
 | `check_in` | TIME | YES | None | Check-in time |
 | `check_out` | TIME | YES | CHECK (`check_out` > `check_in`) | Check-out time |
 | `status` | ENUM | NO | CHECK in ('Present','Absent','Half Day','Late') | Attendance category |
+| `work_mode` | VARCHAR(30) | NO | DEFAULT 'Office (Biometric)' | Punch source: 'Office (Biometric)' or 'Home (WFH)' |
 
 *Composite Unique Key:* `(employee_id, attendance_date)`
 
@@ -603,22 +613,62 @@ GROUP BY e.employee_id, e.employee_name, MONTH(a.attendance_date), YEAR(a.attend
 
 ---
 
-## 13. System Screenshots & Workflow Visuals
+## 13. Implementation Details & System Screenshots
 
-All application screens have been rendered and captured at 1280x800 resolution in the `docs/screenshots/` directory:
+### Key Implementation Highlights
+1. **Authentication & Multi-Tab Session Isolation (`client/src/context/AuthContext.jsx`, `middleware/auth.js`, `routes/auth.js`):**
+   - Uses JWT Bearer tokens stored in per-tab `sessionStorage` (`technova_token`, `technova_user`) so an Employee logged into Tab 1 and an Admin logged into Tab 2 remain completely isolated even on page refresh.
+   - Supports login via username, corporate email, or formatted employee ID (e.g., `emp101`, `EMP-0001`).
+2. **Permission-Gated Punch In/Out & Work Mode (`routes/attendance.js`, `client/src/pages/EmployeePortal.jsx`, `client/src/pages/AttendanceAdmin.jsx`):**
+   - Clicking **Punch In Now** opens a **Punch-In Permission & Mode** modal where the employee grants explicit permission (with optional browser Geolocation check) and selects **`Office (Biometric)`** or **`Home (WFH)`**.
+   - **Punch Out** records the end-of-day timestamp and updates the daily record. Both Admin Dashboard and Attendance Tracking display the **Punch Source** badge (`Office (Biometric)` vs `Home (WFH)`).
+3. **Leave Application & Real-Time Admin Sync (`routes/leaves.js`, `client/src/pages/LeaveAdmin.jsx`):**
+   - Validates `end_date >= start_date` and blocks overlapping `Pending`/`Approved` leave windows.
+   - Admin Leave Approvals & Workflow polls live every 4 seconds and supports status filtering (`All`, `Pending`, `Approved`, `Rejected`) with one-click Approve/Reject actions.
+4. **Automated Payroll & DBMS Viva Reports (`routes/payroll.js`, `routes/reports.js`):**
+   - Calculates monthly working days, effective present days (`Present = 1.0`, `Late = 1.0`, `Half Day = 0.5`), allowances, deductions, and net salary, with printable salary slips and 10 live SQL report queries.
 
-| Screenshot | File Name | Description & Key UI Components |
-|---|---|---|
-| **01. Login Page** | `01_login.png` | Centered authentication card featuring demo credentials box (`admin`, `emp101`), role badges, and CSRF protection. |
-| **02. Admin Dashboard** | `02_admin_dashboard.png` | KPI overview cards (Total Staff, Present Today, Pending Leaves, Monthly Spend), quick-action links, and interactive SQL query inspection boxes. |
-| **03. Employee Directory** | `03_employee_list.png` | Tabular roster showing ID, full name, email, department badge, salary in INR format, status badge, and action buttons. |
-| **04. New Employee Registration** | `04_employee_add.png` | Comprehensive registration form with validation, department dropdown, salary input, and auto-provisioned user account credentials. |
-| **05. Department Management** | `05_departments.png` | Split layout showing department registration card on the left and active department table on the right with real-time employee counts. |
-| **06. Attendance Admin Hub** | `06_attendance_admin.png` | Daily biometric attendance matrix, date selector, quick-mark status actions, and monthly attendance percentage calculations. |
-| **07. Leave Approvals Workflow** | `07_leave_admin.png` | Approval inbox showing applicant name, date range, duration in days, reason, and one-click 'Approve' / 'Reject' buttons. |
-| **08. Payroll Generation & Batch** | `08_payroll_admin.png` | Live salary calculation modal, suggested absence deduction hints, batch month generation, and individual payslip generation. |
-| **09. Printable Salary Slip** | `09_salary_slip.png` | TechNova Solutions Pvt. Ltd. branded payslip with clean printable CSS, earnings vs. deductions breakdown, and net salary words. |
-| **10. Employee Self-Service** | `10_employee_dashboard.png` | Employee portal showing punch-in / punch-out buttons, personal monthly attendance calendar, leave balance, and download links for payslips. |
+### System Screenshots
+
+#### 01. Login Page
+![Login Page](screenshots/01_login.png)
+*Centered authentication card featuring role-based login (`admin`, `emp101`) and JWT session initialization.*
+
+#### 02. Admin Dashboard
+![Admin Dashboard](screenshots/02_admin_dashboard.png)
+*Executive HR KPI cards (Total Headcount, Attendance Today, Pending Leaves, Monthly Payroll), department distribution, recent leaves, and today's swipes with punch source.*
+
+#### 03. Employee Directory
+![Employee Directory](screenshots/03_employees.png)
+*Searchable employee roster showing ID, name, email, department, salary in INR, status, and management actions.*
+
+#### 04. Employee Detail & Salary Audit
+![Employee Detail and Audit](screenshots/04_employee_detail_audit.png)
+*Employee profile view with automated `salary_audit` trigger history and activity log.*
+
+#### 05. Attendance Tracking (Admin)
+![Attendance Admin](screenshots/05_attendance.png)
+*Daily attendance matrix with date/department/status filters, Punch Source (`Office (Biometric)` vs `Home (WFH)`), credit units, and manual override modal.*
+
+#### 06. Leave Approvals & Workflow
+![Leave Admin](screenshots/06_leave.png)
+*Admin approval inbox displaying pending/approved/rejected leave requests with date validation and approve/reject actions.*
+
+#### 07. Payroll Generation & Batch Processing
+![Payroll Admin](screenshots/07_payroll.png)
+*Monthly payroll calculator, batch generation, and payment status tracking.*
+
+#### 08. Printable Salary Slip
+![Salary Slip](screenshots/08_salary_slip.png)
+*TechNova Solutions Pvt. Ltd. branded payslip with earnings, deductions, attendance summary, and net salary.*
+
+#### 09. DBMS Lab Reports & SQL Explorer
+![DBMS Reports](screenshots/09_reports.png)
+*Interactive execution of 10 academic DBMS queries (joins, subqueries, aggregations, and audit logs).*
+
+#### 10. Employee Self-Service Portal
+![Employee Portal](screenshots/10_employee_dashboard.png)
+*Employee self-service portal featuring permission-gated Punch In (`Office (Biometric)` / `Home (WFH)`), Punch Out, monthly attendance review, leave applications, and salary slips.*
 
 ---
 
@@ -628,41 +678,49 @@ All application screens have been rendered and captured at 1280x800 resolution i
 
 | Test ID | Test Case Description | Test Input / Action | Expected Result | Actual Result | Status |
 |---|---|---|---|---|---|
-| **TC-01** | Admin Authentication | Valid login: `admin` / `Admin@123` | Redirect to `/admin/dashboard` with session set to Admin | Session established, dashboard loaded | **PASS** |
-| **TC-02** | Employee Portal Login | Valid login: `emp101` / `Emp@123` | Redirect to `/employee/dashboard` with restricted role | Session set to Employee, personal dashboard loaded | **PASS** |
-| **TC-03** | Unauthorized Route Block | Employee accessing `/admin/employees` | HTTP 403 Forbidden page rendered | HTTP 403 rendered, access denied | **PASS** |
-| **TC-04** | Cross-Employee Slip Guard | Employee `emp101` accessing `/payroll/2/slip` (emp 102's slip) | HTTP 403 Forbidden | HTTP 403 rendered, data isolated | **PASS** |
-| **TC-05** | Future Attendance Trigger | Insert attendance with date = `CURRENT_DATE + 5` | Trigger `trg_attendance_before_insert` raises SQLSTATE 45000 | MySQL error 45000 thrown, insert rejected | **PASS** |
-| **TC-06** | Salary Audit Trigger | Update employee salary from 85000 to 92000 | Trigger logs old/new salary into `salary_audit` | Row logged in `salary_audit` with timestamp | **PASS** |
-| **TC-07** | Inverted Leave Dates | Leave request with `end_date < start_date` | CHECK constraint or form validation blocks submission | Form validation error: "End date cannot precede start date" | **PASS** |
-| **TC-08** | Overlapping Leave Guard | Leave request overlapping approved leave | Query detects conflict, raises error message | Overlap detected, request rejected | **PASS** |
-| **TC-09** | Payroll Procedure Calc | Execute `sp_calculate_monthly_payroll` for Oct 2026 | Accurate working days (27) and pro-rated net salary computed | Computed exact net salary: ₹92,000.00 | **PASS** |
-| **TC-10** | Transaction Rollback | Bulk payroll generation failure during batch loop | Database transaction rolls back completely | No partial records inserted, state preserved | **PASS** |
+| **TC-01** | Admin Authentication | Valid login: `admin` / `Admin@123` | Redirect to Admin Dashboard with Admin JWT session | Session established in `sessionStorage`, dashboard loaded | **PASS** |
+| **TC-02** | Employee Portal Login | Valid login: `emp101` / `Emp@123` | Redirect to Employee Portal with restricted role | Session established in `sessionStorage`, personal portal loaded | **PASS** |
+| **TC-03** | Multi-Tab Session Isolation | Tab 1 logged in as `emp101`, Tab 2 logged in as `admin`, refresh Tab 1 | Tab 1 remains `emp101`, Tab 2 remains `admin` | Both tabs retain their respective sessions | **PASS** |
+| **TC-04** | Punch-In Permission Gate | `POST /api/attendance/checkin` without `permission_granted: true` | HTTP 400 requesting punch-in permission | HTTP 400 returned: permission required | **PASS** |
+| **TC-05** | Home (WFH) Punch-In & Punch-Out | Punch in with `work_mode: 'Home (WFH)'` + permission, then Punch Out | Check-in, `Home (WFH)` badge, and check-out recorded and visible on Admin panel | Recorded `Home (WFH)` and `check_out` on both portals | **PASS** |
+| **TC-06** | Leave Sync to Admin Panel | Employee applies for leave (`POST /api/leaves`), Admin checks `/api/leaves?status=Pending` & dashboard | New leave immediately appears in Admin Pending Leaves & count increments | Leave visible in Admin table and dashboard count | **PASS** |
+| **TC-07** | Inverted & Overlapping Leave Guard | Leave with `end_date < start_date` or overlapping active dates | Validation / SQL CHECK constraint blocks submission | Request rejected with descriptive error | **PASS** |
+| **TC-08** | Future Attendance Trigger | Insert attendance with date > `CURRENT_DATE` | Trigger `trg_attendance_before_insert` raises SQLSTATE 45000 | Error thrown, insert rejected | **PASS** |
+| **TC-09** | Salary Audit Trigger | Update employee salary from 85000 to 92000 | Trigger logs old/new salary into `salary_audit` | Row logged in `salary_audit` with timestamp | **PASS** |
+| **TC-10** | Payroll Procedure Calc | Execute `sp_calculate_monthly_payroll` | Accurate working days and pro-rated net salary computed | Exact net salary computed and persisted | **PASS** |
 
 ---
 
-## 15. Advantages & Limitations
+## 15. Project Outcomes
+1. **Unified Workforce & Payroll Automation:** Successfully replaced manual spreadsheets with a 3NF relational database and full-stack web application supporting end-to-end employee lifecycle, attendance, leave, and payroll management.
+2. **Flexible Hybrid Attendance Tracking:** Delivered permission-gated self punch-in supporting both **Office (Biometric)** and **Home (WFH)** modes alongside **Punch Out** tracking, giving administrators clear visibility into where each employee punched in from.
+3. **Reliable Multi-User & Multi-Tab Concurrency:** Eliminated cross-tab session overwrites using per-tab `sessionStorage` and ensured real-time synchronization of employee leave requests and attendance punches to the Admin dashboard.
+4. **Database Integrity & Auditability:** Enforced domain rules via SQL constraints, triggers, stored procedures, and views, while maintaining a resilient in-memory fallback engine for seamless demonstration and deployment.
+
+---
+
+## 16. Advantages & Limitations
 
 ### System Advantages
-1. **Zero ORM Overhead & Maximum Transparency:** Raw SQL statements allow direct inspection of query execution plans, indexes, and performance metrics.
-2. **Robust Data Integrity:** Relational constraints and triggers guarantee clean data even if external scripts interact directly with MySQL.
-3. **Enterprise Audit Compliance:** Automated trigger-based salary tracking ensures full accountability for payroll revisions.
-4. **Lightweight & Portable:** No external Node/React bundle dependencies; runs seamlessly on standard Python and MySQL environments.
+1. **Zero ORM Overhead & Maximum Transparency:** Parameterized SQL statements allow direct inspection of query execution plans, indexes, and performance metrics.
+2. **Robust Data Integrity:** Relational constraints and triggers guarantee clean data across attendance, leaves, and payroll.
+3. **Enterprise Audit Compliance:** Automated trigger-based salary tracking and live Excel export ensure full accountability.
+4. **Resilient Dual-Mode Execution:** Runs against MySQL 8.x locally and seamlessly falls back to an in-memory SQL engine in cloud/demo environments.
 
 ### Limitations
-1. **Single-Timezone Assumption:** Designed for single-office operations; multi-timezone distributed punch-ins require UTC conversion.
+1. **Single-Timezone Assumption:** Designed for single-region operations; multi-timezone distributed teams would require UTC normalization.
 2. **Simplified Tax Structures:** Deductions are entered as flat amounts rather than multi-bracket graduated tax regimes.
 
 ---
 
-## 16. Future Scope
-1. **Biometric Hardware Integration:** Direct serial/TCP socket listener connecting ZKTeco or optical fingerprint devices to the `attendance` table.
+## 17. Future Scope
+1. **Biometric Hardware Integration:** Direct TCP/IP listener connecting ZKTeco or optical fingerprint terminals to the `attendance` table.
 2. **Automated Tax Slabs:** Integration of automated Indian Income Tax (Old vs. New Regime) TDS calculations.
-3. **Multi-Factor Authentication (MFA):** Adding TOTP-based two-factor authentication (Google Authenticator) for HR Administrators.
-4. **Mobile Native Application:** Building Flutter/React Native wrappers consuming Flask RESTful endpoints.
+3. **Multi-Factor Authentication (MFA):** Adding TOTP-based two-factor authentication for HR Administrators.
+4. **Geofencing Validation:** Enforcing office GPS radius checks for `Office (Biometric)` punch-ins when hardware terminals are unavailable.
 
 ---
 
-## 17. Conclusion
-The **Smart Employee Management System – Payroll & Attendance** successfully achieves all academic and engineering targets. By structuring the database in strict Third Normal Form (3NF), deploying stored procedures, triggers, views, and functions, and pairing them with a clean, secure Flask web application, this project serves as a comprehensive capstone reference for academic evaluation, laboratory viva demonstrations, and practical database programming.
+## 18. Conclusion
+The **Smart Employee Management System – Payroll & Attendance** developed by **Priyanshu Pandey (250173051)** and **Archita (2501730197)** successfully achieves all academic and engineering objectives. By combining a strict Third Normal Form (3NF) relational database design—complete with stored procedures, triggers, views, and UDFs—with a modern React and Node.js/Express web interface supporting permission-gated hybrid attendance, real-time leave workflows, and automated payroll, the project delivers a practical, production-style DBMS capstone solution.
 

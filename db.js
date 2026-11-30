@@ -73,11 +73,11 @@ const inMemoryData = {
     { user_id: 13, username: 'emp112', password_hash: 'scrypt:32768:8:1$XCQnG6JxfEKuGpNU$e2aedf143d287428e66591590a55113ef5b1e95e23317238bdf53ed5d606aade81918b5b20ebf160271ed40f8ebcf8f33941d4c6104fb562490b0511c8cdbe95', role: 'Employee', employee_id: 12 }
   ],
   attendance: [
-    { attendance_id: 1, employee_id: 1, attendance_date: '2026-11-28', check_in: '09:05:00', check_out: '18:10:00', status: 'Present' },
-    { attendance_id: 2, employee_id: 2, attendance_date: '2026-11-28', check_in: '09:15:00', check_out: '18:05:00', status: 'Present' },
-    { attendance_id: 3, employee_id: 3, attendance_date: '2026-11-28', check_in: '09:50:00', check_out: '18:45:00', status: 'Late' },
-    { attendance_id: 4, employee_id: 4, attendance_date: '2026-11-28', check_in: '09:00:00', check_out: '18:00:00', status: 'Present' },
-    { attendance_id: 5, employee_id: 5, attendance_date: '2026-11-28', check_in: '08:45:00', check_out: '18:00:00', status: 'Present' }
+    { attendance_id: 1, employee_id: 1, attendance_date: '2026-11-28', check_in: '09:05:00', check_out: '18:10:00', status: 'Present', work_mode: 'Office (Biometric)' },
+    { attendance_id: 2, employee_id: 2, attendance_date: '2026-11-28', check_in: '09:15:00', check_out: '18:05:00', status: 'Present', work_mode: 'Office (Biometric)' },
+    { attendance_id: 3, employee_id: 3, attendance_date: '2026-11-28', check_in: '09:50:00', check_out: '18:45:00', status: 'Late', work_mode: 'Home (WFH)' },
+    { attendance_id: 4, employee_id: 4, attendance_date: '2026-11-28', check_in: '09:00:00', check_out: '18:00:00', status: 'Present', work_mode: 'Office (Biometric)' },
+    { attendance_id: 5, employee_id: 5, attendance_date: '2026-11-28', check_in: '08:45:00', check_out: '18:00:00', status: 'Present', work_mode: 'Office (Biometric)' }
   ],
   payroll: [
     { payroll_id: 1, employee_id: 1, month: 11, year: 2026, basic_salary: 95000, allowances: 9500, deductions: 4750, working_days: 26, present_days: 26, net_salary: 99750, payment_status: 'Paid', payment_date: '2026-11-25' },
@@ -478,7 +478,7 @@ function executeInMemoryQuery(sql, params = []) {
 
   // 10. ATTENDANCE SELECT
   if (/FROM\s+attendance/i.test(norm) && /SELECT/i.test(norm)) {
-    let records = inMemoryData.attendance;
+    let records = [...inMemoryData.attendance];
 
     // Check if query is looking for single today swipe: WHERE employee_id = ? AND attendance_date = ?
     if (/WHERE\s+employee_id\s*=\s*\?\s+AND\s+attendance_date\s*=\s*\?/i.test(norm)) {
@@ -489,15 +489,49 @@ function executeInMemoryQuery(sql, params = []) {
         attendance_id: matched.attendance_id,
         employee_id: matched.employee_id,
         attendance_date: matched.attendance_date,
-        check_in: matched.check_in,
-        check_out: matched.check_out,
-        status: matched.status
+        check_in: matched.check_in ? String(matched.check_in).slice(0, 5) : null,
+        check_out: matched.check_out ? String(matched.check_out).slice(0, 5) : null,
+        status: matched.status,
+        work_mode: matched.work_mode || 'Office (Biometric)'
       }] : [];
     }
 
-    if (/WHERE\s+(a\.)?employee_id\s*=\s*\?/i.test(norm)) {
-      const eid = parseInt(params[0], 10);
+    // Apply parameterized filters sequentially
+    let pIdx = 0;
+    if (/a\.attendance_date\s*=\s*\?/i.test(norm)) {
+      const attDate = String(params[pIdx++]);
+      records = records.filter(a => a.attendance_date === attDate);
+    }
+    if (/WHERE\s+(a\.)?employee_id\s*=\s*\?/i.test(norm) && !/AND\s+e\.department_id/i.test(norm)) {
+      const eid = parseInt(params[pIdx++], 10);
       records = records.filter(a => a.employee_id === eid);
+    }
+    if (/MONTH\((a\.)?attendance_date\)\s*=\s*\?/i.test(norm)) {
+      const m = parseInt(params[pIdx++], 10);
+      records = records.filter(a => parseInt(String(a.attendance_date).split('-')[1], 10) === m);
+    }
+    if (/YEAR\((a\.)?attendance_date\)\s*=\s*\?/i.test(norm)) {
+      const y = parseInt(params[pIdx++], 10);
+      records = records.filter(a => parseInt(String(a.attendance_date).split('-')[0], 10) === y);
+    }
+    if (/e\.department_id\s*=\s*\?/i.test(norm)) {
+      const did = parseInt(params[pIdx++], 10);
+      records = records.filter(a => {
+        const emp = inMemoryData.employees.find(e => e.employee_id === a.employee_id);
+        return emp && emp.department_id === did;
+      });
+    }
+    if (/AND\s+a\.employee_id\s*=\s*\?/i.test(norm)) {
+      const eid = parseInt(params[pIdx++], 10);
+      records = records.filter(a => a.employee_id === eid);
+    }
+    if (/a\.status\s*=\s*\?/i.test(norm)) {
+      const st = String(params[pIdx++]);
+      records = records.filter(a => a.status === st);
+    }
+
+    if (/LIMIT\s+5/i.test(norm)) {
+      records = records.slice(0, 5);
     }
 
     return records.map(a => {
@@ -509,16 +543,31 @@ function executeInMemoryQuery(sql, params = []) {
         employee_name: emp ? emp.employee_name : `EMP-${String(a.employee_id).padStart(4, '0')}`,
         department_name: dept ? dept.department_name : 'General',
         attendance_date: a.attendance_date,
-        check_in: a.check_in,
-        check_out: a.check_out,
-        status: a.status
+        check_in: a.check_in ? String(a.check_in).slice(0, 5) : null,
+        check_out: a.check_out ? String(a.check_out).slice(0, 5) : null,
+        status: a.status,
+        work_mode: a.work_mode || 'Office (Biometric)'
       };
     });
   }
 
   // 10b. ATTENDANCE INSERT / UPDATE / CHECKIN
   if (/^INSERT\s+INTO\s+attendance/i.test(norm)) {
-    const [empId, attDate, checkIn, checkOut, status] = params;
+    let empId, attDate, checkIn, checkOut, status, workMode;
+    if (/work_mode/i.test(norm)) {
+      if (params.length === 5) {
+        // checkin: [empId, today, nowTime, initialStatus, workMode]
+        [empId, attDate, checkIn, status, workMode] = params;
+        checkOut = null;
+      } else {
+        // admin mark: [empId, attDate, checkIn, checkOut, status, workMode]
+        [empId, attDate, checkIn, checkOut, status, workMode] = params;
+      }
+    } else {
+      [empId, attDate, checkIn, checkOut, status] = params;
+      workMode = 'Office (Biometric)';
+    }
+
     const parsedEmpId = parseInt(empId, 10);
     const existing = inMemoryData.attendance.find(a => 
       a.employee_id === parsedEmpId && 
@@ -526,8 +575,9 @@ function executeInMemoryQuery(sql, params = []) {
     );
     if (existing) {
       existing.check_in = checkIn || existing.check_in;
-      existing.check_out = checkOut || existing.check_out;
+      existing.check_out = checkOut !== undefined ? (checkOut || existing.check_out) : existing.check_out;
       existing.status = status || existing.status;
+      existing.work_mode = workMode || existing.work_mode || 'Office (Biometric)';
       return makeMutationResult(existing.attendance_id, 1);
     } else {
       const newAttId = nextAttId++;
@@ -537,7 +587,8 @@ function executeInMemoryQuery(sql, params = []) {
         attendance_date: attDate,
         check_in: checkIn || '09:00:00',
         check_out: checkOut || null,
-        status: status || 'Present'
+        status: status || 'Present',
+        work_mode: workMode || 'Office (Biometric)'
       });
       return makeMutationResult(newAttId, 1);
     }
@@ -636,11 +687,28 @@ function executeInMemoryQuery(sql, params = []) {
 
   // 14. LEAVES SELECT
   if (/FROM\s+leave_requests/i.test(norm) && /SELECT/i.test(norm)) {
-    let records = inMemoryData.leave_requests;
-    if (/WHERE\s+(l\.)?employee_id\s*=\s*\?/i.test(norm)) {
-      const eid = parseInt(params[0], 10);
+    if (/COUNT\(\*\)\s+AS\s+pending_count/i.test(norm)) {
+      const pendingCount = inMemoryData.leave_requests.filter(l => l.leave_status === 'Pending').length;
+      return [{ pending_count: pendingCount }];
+    }
+
+    let records = [...inMemoryData.leave_requests];
+    let pIdx = 0;
+    if (/l\.leave_status\s*=\s*\?/i.test(norm)) {
+      const st = String(params[pIdx++]);
+      records = records.filter(l => l.leave_status === st);
+    }
+    if (/WHERE\s+(l\.)?employee_id\s*=\s*\?/i.test(norm) || /AND\s+l\.employee_id\s*=\s*\?/i.test(norm)) {
+      const eid = parseInt(params[pIdx++], 10);
       records = records.filter(l => l.employee_id === eid);
     }
+
+    records.sort((a, b) => b.leave_id - a.leave_id);
+    const limitMatch = norm.match(/LIMIT\s+(\d+)/i);
+    if (limitMatch) {
+      records = records.slice(0, parseInt(limitMatch[1], 10));
+    }
+
     return records.map(l => {
       const emp = inMemoryData.employees.find(e => e.employee_id === l.employee_id);
       const dept = emp ? inMemoryData.departments.find(d => d.department_id === emp.department_id) : null;
@@ -681,13 +749,14 @@ function executeInMemoryQuery(sql, params = []) {
   // 14c. UPDATE LEAVE STATUS
   if (/^UPDATE\s+leave_requests/i.test(norm)) {
     const status = params[0];
-    const comment = params[1];
+    const actionBy = params[1];
+    const comment = params[2];
     const lid = parseInt(params[params.length - 1], 10);
     const lv = inMemoryData.leave_requests.find(l => l.leave_id === lid);
     if (lv) {
       lv.leave_status = status;
-      lv.action_comment = comment || lv.action_comment;
-      lv.action_by = 'admin';
+      lv.action_by = actionBy || 'admin';
+      lv.action_comment = comment !== undefined ? comment : lv.action_comment;
       return makeMutationResult(0, 1);
     }
     return makeMutationResult(0, 0);
